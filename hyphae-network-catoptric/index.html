@@ -3,18 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Hyphae Network Catoptric — a 2D HTML5 Canvas arcade game project.">
-  <title>Hyphae Network Catoptric</title>
+  <meta name="description" content="Illuminate the Underground in Hyphae Network Catoptric, a 2D arcade game.">
+  <title>HYPHAE NETWORK CATOPTRIC</title>
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
 </head>
 <body>
   <main class="game-shell">
-    <h1>Hyphae Network Catoptric</h1>
-    <p class="game-subtitle">A 2D Canvas arcade game project</p>
-    <canvas id="gameCanvas" width="960" height="540" aria-label="Game area">
-      Your browser does not support the HTML5 Canvas element.
-    </canvas>
+    <header class="game-header">
+      <h1>HYPHAE NETWORK CATOPTRIC</h1>
+      <p class="game-subtitle">Illuminate the Underground</p>
+    </header>
+
+    <section class="game-container" aria-label="Game">
+      <section class="game-hud" aria-label="Game status">
+        <dl>
+          <div class="hud-item">
+            <dt>Current Level</dt>
+            <dd id="currentLevel">1</dd>
+          </div>
+          <div class="hud-item">
+            <dt>Score</dt>
+            <dd id="score">0</dd>
+          </div>
+          <div class="hud-item">
+            <dt>Energy</dt>
+            <dd id="energy">100%</dd>
+          </div>
+          <div class="hud-item">
+            <dt>Timer</dt>
+            <dd id="timer">00:00</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="game-screen">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Game area">
+          Your browser does not support the HTML5 Canvas element.
+        </canvas>
+      </div>
+
+      <nav class="game-controls" aria-label="Game controls">
+        <button id="startGameButton" type="button">Start Game</button>
+        <button id="pauseButton" type="button">Pause</button>
+        <button id="restartButton" type="button">Restart</button>
+      </nav>
+
+      <aside class="instructions" aria-labelledby="instructionsHeading">
+        <h2 id="instructionsHeading">Objective</h2>
+        <p>Illuminate the underground network, explore each level, and conserve your energy as you progress.</p>
+      </aside>
+    </section>
+
+    <footer class="game-footer">
+      <p>Developed with HTML5 Canvas</p>
+    </footer>
   </main>
 </body>
 </html>
