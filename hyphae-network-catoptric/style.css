@@ -189,7 +189,7 @@ h1 {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 5 / 3;
   border: 1px solid rgb(132 205 155 / 28%);
   border-radius: 7px;
   background:
