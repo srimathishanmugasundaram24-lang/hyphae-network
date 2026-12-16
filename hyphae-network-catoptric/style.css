@@ -2,39 +2,359 @@
   box-sizing: border-box;
 }
 
+:root {
+  color-scheme: dark;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #070a0a;
+  color: #e8f0ed;
+}
+
 body {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   margin: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: #101820;
+  padding: clamp(16px, 3vw, 36px);
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgb(54 32 73 / 35%), transparent 48%),
+    radial-gradient(ellipse at 12% 72%, rgb(19 79 58 / 30%), transparent 42%),
+    radial-gradient(ellipse at 88% 64%, rgb(49 25 68 / 24%), transparent 40%),
+    linear-gradient(155deg, #080b0b 5%, #0b1511 52%, #100b16 100%);
   color: #e8f0ed;
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: -10%;
+  content: "";
+  pointer-events: none;
+  opacity: 0.52;
+  background:
+    radial-gradient(circle, rgb(174 255 198 / 75%) 0 1px, transparent 2px) 7% 22% / 137px 151px,
+    radial-gradient(circle, rgb(185 139 255 / 62%) 0 1px, transparent 2px) 82% 18% / 181px 169px,
+    radial-gradient(circle, rgb(106 255 207 / 55%) 0 1px, transparent 2px) 48% 76% / 211px 193px;
+  animation: spores-drift 18s ease-in-out infinite alternate;
 }
 
 .game-shell {
-  width: min(100%, 1000px);
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1040px);
+  padding: clamp(20px, 3.5vw, 38px);
+  overflow: hidden;
   text-align: center;
+  border: 1px solid rgb(128 194 155 / 25%);
+  border-radius: 22px;
+  background:
+    linear-gradient(135deg, rgb(19 34 27 / 94%), rgb(14 16 22 / 96%) 58%, rgb(24 16 32 / 94%));
+  box-shadow:
+    0 28px 90px rgb(0 0 0 / 62%),
+    0 0 42px rgb(59 176 117 / 9%),
+    inset 0 1px rgb(255 255 255 / 5%);
+}
+
+.game-shell::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: 0.15;
+  background:
+    linear-gradient(28deg, transparent 48.8%, #77d9a1 49.2%, #77d9a1 49.5%, transparent 49.9%) 0 0 / 170px 125px,
+    linear-gradient(148deg, transparent 48.8%, #a879d6 49.2%, #a879d6 49.5%, transparent 49.9%) 40px 30px / 190px 150px,
+    radial-gradient(circle at 50% 50%, #b4ffd0 0 2px, transparent 3px) 0 0 / 86px 78px;
+}
+
+.game-header,
+.game-container,
+.game-footer {
+  position: relative;
+  z-index: 1;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(1.6rem, 4vw, 2.5rem);
-  letter-spacing: 0.03em;
+  color: #effff5;
+  font-size: clamp(1.55rem, 4vw, 2.65rem);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  text-shadow:
+    0 0 8px rgb(133 255 184 / 65%),
+    0 0 26px rgb(82 242 151 / 32%),
+    0 0 44px rgb(161 104 235 / 20%);
+  animation: title-glow 5s ease-in-out infinite;
 }
 
 .game-subtitle {
-  margin: 10px 0 24px;
-  color: #a8bbb5;
+  margin: 10px 0 26px;
+  color: #b6d7c3;
+  font-size: clamp(0.9rem, 1.8vw, 1.08rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.game-container {
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid rgb(112 173 135 / 20%);
+  border-radius: 16px;
+  background: rgb(5 10 9 / 48%);
+  box-shadow:
+    inset 0 0 36px rgb(53 117 78 / 8%),
+    0 12px 35px rgb(0 0 0 / 28%);
+}
+
+.game-hud dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.hud-item {
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid rgb(109 167 130 / 24%);
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgb(24 43 33 / 90%), rgb(17 22 22 / 92%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+}
+
+.hud-item dt {
+  margin-bottom: 5px;
+  color: #9eb9a7;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud-item dd {
+  margin: 0;
+  color: #d7ffe4;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-shadow: 0 0 12px rgb(99 255 157 / 24%);
+}
+
+.game-screen {
+  position: relative;
+  padding: 8px;
+  border: 1px solid rgb(111 211 153 / 58%);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(94 205 136 / 15%), transparent 58%),
+    linear-gradient(135deg, #16231c, #15121c);
+  box-shadow:
+    0 0 10px rgb(85 255 153 / 18%),
+    0 0 35px rgb(76 211 128 / 12%),
+    inset 0 0 18px rgb(0 0 0 / 72%);
+}
+
+.game-screen::before,
+.game-screen::after {
+  position: absolute;
+  z-index: 2;
+  bottom: 12px;
+  width: 66px;
+  height: 74px;
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 28% at 50% 27%, #d7a8ff 0 13%, #a86ce0 35%, #633b87 67%, transparent 72%),
+    radial-gradient(circle at 38% 23%, #f5e1ff 0 2px, transparent 3px),
+    linear-gradient(90deg, transparent 44%, #c2b2dc 45% 55%, transparent 56%) 0 37px / 100% 37px no-repeat;
+  filter: drop-shadow(0 0 8px rgb(195 118 255 / 75%));
+  animation: mushroom-glow 4.5s ease-in-out infinite alternate;
+}
+
+.game-screen::before {
+  left: -28px;
+}
+
+.game-screen::after {
+  right: -28px;
+  transform: scale(0.78);
+  animation-delay: -2s;
 }
 
 #gameCanvas {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #315047;
+  aspect-ratio: 16 / 9;
+  border: 1px solid rgb(132 205 155 / 28%);
+  border-radius: 7px;
+  background:
+    radial-gradient(ellipse at 50% 35%, #19271f, #101812 70%, #0a100d);
+  box-shadow:
+    inset 0 0 40px rgb(0 0 0 / 35%),
+    0 0 18px rgb(0 0 0 / 45%);
+}
+
+.game-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.game-controls button {
+  min-width: 128px;
+  padding: 11px 20px;
+  border: 1px solid rgb(129 226 161 / 48%);
   border-radius: 8px;
-  background: #172620;
-  box-shadow: 0 16px 48px rgb(0 0 0 / 30%);
+  background: linear-gradient(180deg, #254a34, #193323);
+  color: #eaffef;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%), inset 0 1px rgb(255 255 255 / 8%);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.game-controls button:hover {
+  transform: translateY(-2px);
+  border-color: #9dffb7;
+  background: linear-gradient(180deg, #326444, #20452f);
+  box-shadow: 0 0 18px rgb(100 255 148 / 20%), 0 6px 16px rgb(0 0 0 / 32%);
+}
+
+.game-controls button:focus-visible {
+  outline: 2px solid #d5a5ff;
+  outline-offset: 3px;
+}
+
+#pauseButton {
+  border-color: rgb(189 147 231 / 48%);
+  background: linear-gradient(180deg, #44305d, #2a1e3c);
+}
+
+#pauseButton:hover {
+  border-color: #d5a5ff;
+  background: linear-gradient(180deg, #5b3e78, #392650);
+}
+
+.instructions {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 14px 18px;
+  border-left: 2px solid #7fcb98;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(90deg, rgb(55 98 68 / 16%), transparent);
+  text-align: left;
+}
+
+.instructions h2 {
+  margin: 0 0 5px;
+  color: #c9f4d5;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.instructions p {
+  margin: 0;
+  color: #b7c8bd;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.game-footer {
+  padding-top: 16px;
+  color: #849a8b;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-footer p {
+  margin: 0;
+}
+
+@keyframes spores-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(12px, -18px, 0);
+  }
+}
+
+@keyframes title-glow {
+  50% {
+    text-shadow:
+      0 0 12px rgb(133 255 184 / 78%),
+      0 0 32px rgb(82 242 151 / 42%),
+      0 0 54px rgb(161 104 235 / 28%);
+  }
+}
+
+@keyframes mushroom-glow {
+  from {
+    filter: drop-shadow(0 0 5px rgb(195 118 255 / 55%));
+  }
+
+  to {
+    filter: drop-shadow(0 0 12px rgb(195 118 255 / 90%));
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    place-items: start center;
+    padding: 14px;
+  }
+
+  .game-shell {
+    padding: 20px 14px;
+    border-radius: 16px;
+  }
+
+  .game-hud dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game-screen {
+    padding: 5px;
+  }
+
+  .game-screen::before {
+    left: -18px;
+    transform: scale(0.7);
+    transform-origin: bottom left;
+  }
+
+  .game-screen::after {
+    right: -18px;
+    transform: scale(0.58);
+    transform-origin: bottom right;
+  }
+
+  .game-controls button {
+    min-width: 0;
+    flex: 1 1 110px;
+    padding: 10px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
