@@ -156,6 +156,76 @@ h1 {
   background: linear-gradient(145deg, #ffdced, #f4dafa);
 }
 
+.energy-hud-item {
+  position: relative;
+}
+
+.energy-hud-item.energy-low {
+  border-color: #ffb875;
+  box-shadow: 0 5px 0 rgb(196 103 77 / 18%), 0 0 18px rgb(255 159 84 / 42%);
+}
+
+.energy-hud-item.energy-empty {
+  border-color: #ff7795;
+  background: linear-gradient(145deg, #ffd4dc, #ffb5c5);
+  box-shadow: 0 5px 0 rgb(166 54 94 / 20%), 0 0 20px rgb(255 92 126 / 55%);
+}
+
+.energy-meter {
+  height: 9px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid rgb(83 69 117 / 28%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  box-shadow: inset 0 1px 3px rgb(68 55 111 / 18%);
+}
+
+.energy-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #55d7aa, #d6ef70);
+  box-shadow: 0 0 9px rgb(110 245 184 / 75%);
+  transition: width 260ms ease, background 220ms ease;
+}
+
+.energy-low .energy-bar {
+  background: linear-gradient(90deg, #ff9a67, #ffd46c);
+  box-shadow: 0 0 9px rgb(255 150 85 / 75%);
+}
+
+.energy-empty .energy-bar {
+  background: linear-gradient(90deg, #e74e82, #ff8e9b);
+  box-shadow: 0 0 9px rgb(255 75 119 / 80%);
+}
+
+.energy-message {
+  min-height: 1em;
+  margin: 5px 0 0;
+  color: #b86145;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.energy-message[data-state="low"] {
+  animation: energy-warning 1s ease-in-out infinite alternate;
+}
+
+.energy-message[data-state="empty"] {
+  color: #a53158;
+}
+
+.energy-hud-item.energy-gain {
+  animation: energy-gain-pulse 480ms ease-out;
+}
+
+.energy-hud-item.energy-loss {
+  animation: energy-loss-pulse 480ms ease-out;
+}
+
 .hud-item:nth-child(4) {
   background: linear-gradient(145deg, #d7f4ff, #d9e7ff);
 }
@@ -364,6 +434,42 @@ h1 {
   to {
     transform: scale(1.12);
     opacity: 1;
+  }
+}
+
+@keyframes energy-gain-pulse {
+  45% {
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgb(93 246 178 / 75%);
+  }
+}
+
+@keyframes energy-loss-pulse {
+  20%, 60% {
+    transform: translateX(-3px);
+  }
+
+  40%, 80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes energy-warning {
+  to {
+    color: #ed613e;
+    text-shadow: 0 0 8px rgb(255 136 71 / 42%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .energy-message[data-state="low"],
+  .energy-hud-item.energy-gain,
+  .energy-hud-item.energy-loss {
+    animation: none;
+  }
+
+  .energy-bar {
+    transition: none;
   }
 }
 

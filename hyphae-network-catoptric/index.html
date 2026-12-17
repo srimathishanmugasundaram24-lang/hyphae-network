@@ -26,9 +26,21 @@
             <dt><span aria-hidden="true">⭐</span> Score</dt>
             <dd id="score">0</dd>
           </div>
-          <div class="hud-item">
-            <dt><span aria-hidden="true">💎</span> Energy</dt>
+          <div class="hud-item energy-hud-item" id="energyPanel">
+            <dt id="energyLabel"><span aria-hidden="true">💎</span> Energy</dt>
             <dd id="energy">100%</dd>
+            <div
+              class="energy-meter"
+              id="energyMeter"
+              role="meter"
+              aria-label="Energy level"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="100"
+            >
+              <span class="energy-bar" id="energyBar"></span>
+            </div>
+            <p class="energy-message" id="energyMessage" aria-live="polite" aria-atomic="true"></p>
           </div>
           <div class="hud-item">
             <dt><span aria-hidden="true">⏱️</span> Timer</dt>

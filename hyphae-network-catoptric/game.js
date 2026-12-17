@@ -108,6 +108,7 @@ const SUNLIGHT_OBSTACLES = [
 const SUNLIGHT_ENERGY_DRAIN_RATE = 0.35;
 const SUNLIGHT_ENERGY_RESTORE_RATE = 7;
 const SUNLIGHT_ENERGY_UPDATE_INTERVAL = 0.2;
+const LOW_ENERGY_THRESHOLD = 25;
 const MAX_SUNLIGHT_REFLECTIONS = 3;
 const OBSTACLE_ENERGY_DAMAGE = 5;
 const OBSTACLE_DAMAGE_COOLDOWN = 2;
@@ -157,6 +158,10 @@ function initializeGame() {
     currentLevel: document.getElementById("currentLevel"),
     score: document.getElementById("score"),
     energy: document.getElementById("energy"),
+    energyPanel: document.getElementById("energyPanel"),
+    energyMeter: document.getElementById("energyMeter"),
+    energyBar: document.getElementById("energyBar"),
+    energyMessage: document.getElementById("energyMessage"),
     timer: document.getElementById("timer")
   };
   startButton = document.getElementById("startGameButton");
@@ -227,6 +232,9 @@ function initializeNewGame() {
     obstacleWarningMessage: ""
   });
 
+  if (hudElements) {
+    hudElements.energyPanel.classList.remove("energy-gain", "energy-loss");
+  }
   updateHUD();
 }
 
@@ -299,7 +307,11 @@ function reduceEnergy(amount) {
     return;
   }
 
-  gameState.energy = Math.max(0, gameState.energy - energyLoss);
+  const previousEnergy = gameState.energy;
+  gameState.energy = Math.max(0, Math.min(100, gameState.energy - energyLoss));
+  if (Math.round(previousEnergy) !== Math.round(gameState.energy)) {
+    triggerEnergyFeedback("loss");
+  }
   if (gameState.energy === 0) {
     endGame("ENERGY DEPLETED");
     return;
@@ -315,7 +327,11 @@ function restoreEnergy(amount) {
     return;
   }
 
-  gameState.energy = Math.min(100, gameState.energy + energyGain);
+  const previousEnergy = gameState.energy;
+  gameState.energy = Math.max(0, Math.min(100, gameState.energy + energyGain));
+  if (Math.round(previousEnergy) !== Math.round(gameState.energy)) {
+    triggerEnergyFeedback("gain");
+  }
   updateHUD();
 }
 
@@ -361,9 +377,37 @@ function updateHUD() {
 
   hudElements.currentLevel.textContent = String(gameState.currentLevel);
   hudElements.score.textContent = String(gameState.score);
-  hudElements.energy.textContent = `${Math.round(gameState.energy)}%`;
+  const energyPercent = Math.round(gameState.energy);
+  hudElements.energy.textContent = `${energyPercent}%`;
+  hudElements.energyMeter.setAttribute("aria-valuenow", String(energyPercent));
+  hudElements.energyBar.style.width = `${gameState.energy}%`;
+  const isLowEnergy = gameState.energy > 0 && gameState.energy <= LOW_ENERGY_THRESHOLD;
+  const isEmptyEnergy = gameState.energy === 0;
+  hudElements.energyPanel.classList.toggle("energy-low", isLowEnergy);
+  hudElements.energyPanel.classList.toggle("energy-empty", isEmptyEnergy);
+  hudElements.energyMessage.dataset.state = isEmptyEnergy
+    ? "empty"
+    : isLowEnergy
+      ? "low"
+      : "";
+  hudElements.energyMessage.textContent = isEmptyEnergy
+    ? "ENERGY DEPLETED — restart to play again."
+    : isLowEnergy
+      ? "LOW ENERGY — aim sunlight at a receiver!"
+      : "";
   hudElements.timer.textContent = formatTime(gameState.timeRemaining);
   pauseButton.textContent = gameState.isPaused ? "Resume" : "Pause";
+}
+
+function triggerEnergyFeedback(direction) {
+  if (!hudElements || !hudElements.energyPanel) {
+    return;
+  }
+
+  const feedbackClass = direction === "gain" ? "energy-gain" : "energy-loss";
+  hudElements.energyPanel.classList.remove("energy-gain", "energy-loss");
+  void hudElements.energyPanel.offsetWidth;
+  hudElements.energyPanel.classList.add(feedbackClass);
 }
 
 // Format remaining time as minutes and zero-padded seconds.
