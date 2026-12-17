@@ -15,11 +15,14 @@ let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
 
 const reflectorDefaults = [
-  { x: 275, y: 365, angle: -0.45, rotationSpeed: 0.35 },
-  { x: 725, y: 365, angle: 0.45, rotationSpeed: 0.35 },
-  { x: 500, y: 500, angle: -1.1, rotationSpeed: 0.35 }
+  { x: 275, y: 365, angle: -0.45, rotationSpeed: 0.35, material: "gold" },
+  { x: 725, y: 365, angle: 0.45, rotationSpeed: 0.35, material: "silver" },
+  { x: 500, y: 500, angle: -1.1, rotationSpeed: 0.35, material: "gold" }
 ];
-const reflectors = reflectorDefaults.map((reflector) => ({ ...reflector }));
+const reflectors = reflectorDefaults.map((reflector) => ({
+  ...reflector,
+  targetAngle: reflector.angle
+}));
 const REFLECTOR_HALF_LENGTH = 42;
 const MIN_ROTATION_SPEED = 0;
 const MAX_ROTATION_SPEED = 2;
@@ -99,7 +102,7 @@ function initializeGame() {
 // Reset all run-specific values to their starting state.
 function initializeNewGame() {
   reflectorDefaults.forEach((reflector, index) => {
-    Object.assign(reflectors[index], reflector);
+    Object.assign(reflectors[index], reflector, { targetAngle: reflector.angle });
   });
   selectedReflectorIndex = 0;
   activePointerId = null;
@@ -324,7 +327,7 @@ function handleKeyboardInput(event) {
     return;
   }
 
-  const gameControlKeys = ["ArrowLeft", "ArrowUp", "ArrowDown", "Space"];
+  const gameControlKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"];
   if (gameState.isPlaying && gameControlKeys.includes(event.code)) {
     event.preventDefault();
   }
@@ -354,7 +357,9 @@ function handleKeyboardInput(event) {
 
   const selectedReflector = reflectors[selectedReflectorIndex];
   if (event.code === "ArrowLeft") {
-    selectedReflector.angle -= 0.16;
+    selectedReflector.targetAngle -= 0.16;
+  } else if (event.code === "ArrowRight") {
+    selectedReflector.targetAngle += 0.16;
   } else if (event.code === "ArrowUp") {
     selectedReflector.rotationSpeed = Math.min(
       MAX_ROTATION_SPEED,
@@ -426,13 +431,19 @@ function findReflectorAt(position) {
     const deltaY = position.y - reflector.y;
     const alongReflector =
       deltaX * Math.cos(reflector.angle) + deltaY * Math.sin(reflector.angle);
-    const nearestPoint = clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH);
-    const acrossReflector = Math.abs(
-      -deltaX * Math.sin(reflector.angle) + deltaY * Math.cos(reflector.angle)
+    const acrossReflector =
+      -deltaX * Math.sin(reflector.angle) + deltaY * Math.cos(reflector.angle);
+    const surfaceY =
+      (Math.pow(clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH), 2) /
+        Math.pow(REFLECTOR_HALF_LENGTH, 2)) *
+        12 -
+      12;
+    const distance = Math.hypot(
+      alongReflector - clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH),
+      acrossReflector - surfaceY
     );
-    const distance = Math.hypot(alongReflector - nearestPoint, acrossReflector);
 
-    if (distance <= 20 && distance < nearestDistance) {
+    if (distance <= 18 && distance < nearestDistance) {
       nearestIndex = index;
       nearestDistance = distance;
     }
@@ -452,7 +463,13 @@ function updateReflectors(deltaTime) {
   }
 
   reflectors.forEach((reflector) => {
-    reflector.angle += reflector.rotationSpeed * deltaTime;
+    reflector.targetAngle += reflector.rotationSpeed * deltaTime;
+    const angleDifference =
+      ((reflector.targetAngle - reflector.angle + Math.PI) % (Math.PI * 2) +
+        Math.PI * 2) %
+        (Math.PI * 2) -
+      Math.PI;
+    reflector.angle += angleDifference * Math.min(1, deltaTime * 12);
   });
 }
 
@@ -493,7 +510,7 @@ function drawReflectors() {
 
     if (isSelected) {
       context.beginPath();
-      context.arc(0, 0, 31, 0, Math.PI * 2);
+      context.arc(0, 0, 39, 0, Math.PI * 2);
       context.strokeStyle = "#fff07c";
       context.lineWidth = 3;
       context.setLineDash([4, 5]);
@@ -502,52 +519,113 @@ function drawReflectors() {
     }
 
     context.rotate(reflector.angle);
-    context.lineCap = "round";
-    context.shadowColor = isSelected ? "#ffe66e" : "#84f4f4";
-    context.shadowBlur = isSelected ? 22 : 14;
+    drawReflectorDish(reflector, isSelected);
+    context.rotate(-reflector.angle);
+    drawReflectorLabel(reflector, isSelected);
+    context.rotate(reflector.angle);
+
+    context.beginPath();
+    context.arc(0, 0, 7, 0, Math.PI * 2);
+    context.fillStyle = isSelected ? "#fff07c" : "#fff";
     context.strokeStyle = "#55417e";
-    context.lineWidth = 17;
-    context.beginPath();
-    context.moveTo(-REFLECTOR_HALF_LENGTH, 0);
-    context.lineTo(REFLECTOR_HALF_LENGTH, 0);
-    context.stroke();
-
-    const mirrorGradient = context.createLinearGradient(
-      -REFLECTOR_HALF_LENGTH,
-      -5,
-      REFLECTOR_HALF_LENGTH,
-      5
-    );
-    mirrorGradient.addColorStop(0, "#ff8fc9");
-    mirrorGradient.addColorStop(0.48, isSelected ? "#fff39a" : "#b9fbff");
-    mirrorGradient.addColorStop(1, "#79f0c1");
-    context.strokeStyle = mirrorGradient;
-    context.lineWidth = 7;
-    context.beginPath();
-    context.moveTo(-REFLECTOR_HALF_LENGTH, 0);
-    context.lineTo(REFLECTOR_HALF_LENGTH, 0);
-    context.stroke();
-
-    context.shadowBlur = 0;
-    context.beginPath();
-    context.arc(0, 0, 5, 0, Math.PI * 2);
-    context.fillStyle = isSelected ? "#fff07c" : "#ffffff";
+    context.lineWidth = 2.5;
     context.fill();
+    context.stroke();
     context.restore();
   });
 }
 
+function drawReflectorDish(reflector, isSelected) {
+  const isGold = reflector.material === "gold";
+  const colors = isGold
+    ? ["#a85e24", "#ffe892", "#d99432", "#fff4bd"]
+    : ["#687d9c", "#ffffff", "#a9c5df", "#f7fdff"];
+
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.shadowColor = isSelected ? "#ffe66e" : isGold ? "#ffd66e" : "#b9e8ff";
+  context.shadowBlur = isSelected ? 20 : 13;
+
+  context.beginPath();
+  context.moveTo(-REFLECTOR_HALF_LENGTH - 4, 9);
+  context.quadraticCurveTo(0, -22, REFLECTOR_HALF_LENGTH + 4, 9);
+  context.quadraticCurveTo(0, 29, -REFLECTOR_HALF_LENGTH - 4, 9);
+  context.closePath();
+  context.fillStyle = "#544477";
+  context.fill();
+  context.lineWidth = 3;
+  context.strokeStyle = "#443665";
+  context.stroke();
+
+  const mirrorGradient = context.createLinearGradient(0, -15, 0, 20);
+  mirrorGradient.addColorStop(0, colors[3]);
+  mirrorGradient.addColorStop(0.28, colors[1]);
+  mirrorGradient.addColorStop(0.68, colors[2]);
+  mirrorGradient.addColorStop(1, colors[0]);
+  context.beginPath();
+  context.moveTo(-REFLECTOR_HALF_LENGTH, 8);
+  context.quadraticCurveTo(0, -17, REFLECTOR_HALF_LENGTH, 8);
+  context.quadraticCurveTo(0, 24, -REFLECTOR_HALF_LENGTH, 8);
+  context.closePath();
+  context.fillStyle = mirrorGradient;
+  context.fill();
+  context.strokeStyle = colors[0];
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.shadowBlur = 0;
+  context.beginPath();
+  context.moveTo(-30, 7);
+  context.quadraticCurveTo(0, -11, 30, 7);
+  context.strokeStyle = "rgba(255, 255, 255, 0.88)";
+  context.lineWidth = 2.5;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-12, 19);
+  context.lineTo(0, 28);
+  context.lineTo(12, 19);
+  context.strokeStyle = "#5b4b79";
+  context.lineWidth = 4;
+  context.stroke();
+  context.beginPath();
+  context.ellipse(0, 29, 13, 5, 0, 0, Math.PI * 2);
+  context.fillStyle = isGold ? "#e5aa4a" : "#b8d5ea";
+  context.strokeStyle = "#554477";
+  context.lineWidth = 2;
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+function drawReflectorLabel(reflector, isSelected) {
+  const label = reflector.material === "gold" ? "GOLD" : "SILVER";
+  const labelWidth = label === "GOLD" ? 48 : 56;
+  context.save();
+  context.font = "900 10px 'Trebuchet MS', Arial, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = isSelected ? "#594277" : "rgba(50, 55, 96, 0.78)";
+  drawRoundedRect(-labelWidth / 2, 37, labelWidth, 17, 8);
+  context.fill();
+  context.fillStyle = "#fff9dc";
+  context.fillText(label, 0, 45.5);
+  context.restore();
+}
+
 function drawSelectedReflectorStatus() {
   const selectedReflector = reflectors[selectedReflectorIndex];
+  const angleDegrees =
+    ((Math.round((selectedReflector.angle * 180) / Math.PI) % 360) + 360) % 360;
   context.save();
   context.textAlign = "left";
   context.textBaseline = "top";
-  context.font = "700 12px 'Trebuchet MS', Arial, sans-serif";
+  context.font = "900 12px 'Trebuchet MS', Arial, sans-serif";
   context.fillStyle = "#fff8d8";
   context.shadowColor = "#30235f";
   context.shadowBlur = 5;
   context.fillText(
-    `REFLECTOR ${selectedReflectorIndex + 1}  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}`,
+    `REFLECTOR ${selectedReflectorIndex + 1}  |  ANGLE ${angleDegrees}°  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}`,
     18,
     16
   );
