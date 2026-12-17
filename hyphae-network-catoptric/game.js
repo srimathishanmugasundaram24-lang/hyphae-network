@@ -10,6 +10,20 @@ let hudElements;
 let startButton;
 let pauseButton;
 let restartButton;
+let selectedReflectorIndex = 0;
+let activePointerId = null;
+let dragOffset = { x: 0, y: 0 };
+
+const reflectorDefaults = [
+  { x: 275, y: 365, angle: -0.45, rotationSpeed: 0.35 },
+  { x: 725, y: 365, angle: 0.45, rotationSpeed: 0.35 },
+  { x: 500, y: 500, angle: -1.1, rotationSpeed: 0.35 }
+];
+const reflectors = reflectorDefaults.map((reflector) => ({ ...reflector }));
+const REFLECTOR_HALF_LENGTH = 42;
+const MIN_ROTATION_SPEED = 0;
+const MAX_ROTATION_SPEED = 2;
+const ROTATION_SPEED_STEP = 0.15;
 
 const gameState = {
   currentLevel: 1,
@@ -75,6 +89,7 @@ function initializeGame() {
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", pauseGame);
   restartButton.addEventListener("click", restartGame);
+  initializeInputHandlers();
   initializeNewGame();
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
@@ -83,6 +98,12 @@ function initializeGame() {
 
 // Reset all run-specific values to their starting state.
 function initializeNewGame() {
+  reflectorDefaults.forEach((reflector, index) => {
+    Object.assign(reflectors[index], reflector);
+  });
+  selectedReflectorIndex = 0;
+  activePointerId = null;
+
   Object.assign(gameState, {
     currentLevel: 1,
     score: 0,
@@ -101,7 +122,12 @@ function initializeNewGame() {
 
 // Begin a new run or continue one that is currently paused.
 function startGame() {
-  if (gameState.isGameOver || gameState.isLevelComplete) {
+  if (gameState.isGameOver) {
+    return;
+  }
+
+  if (gameState.isLevelComplete) {
+    switchLevel();
     return;
   }
 
@@ -264,6 +290,7 @@ function update(deltaTime, timestamp) {
   gameState.elapsedTime += deltaTime;
   gameState.lightPulse = Math.sin(gameState.elapsedTime * 2.2);
   trackGameTimer(deltaTime);
+  updateReflectors(deltaTime);
   gameState.fpsFrames += 1;
 
   if (gameState.fpsWindowStart === null) {
@@ -278,14 +305,168 @@ function update(deltaTime, timestamp) {
   }
 }
 
+// Route keyboard and pointer input through one set of game controls.
+function initializeInputHandlers() {
+  window.addEventListener("keydown", handleKeyboardInput);
+  canvas.addEventListener("pointerdown", handlePointerDown);
+  canvas.addEventListener("pointermove", handlePointerMove);
+  canvas.addEventListener("pointerup", finishPointerInteraction);
+  canvas.addEventListener("pointercancel", finishPointerInteraction);
+  canvas.addEventListener("lostpointercapture", finishPointerInteraction);
+}
+
+function handleKeyboardInput(event) {
+  const target = event.target;
+  if (
+    target instanceof Element &&
+    target.closest("input, textarea, select, [contenteditable='true']")
+  ) {
+    return;
+  }
+
+  const gameControlKeys = ["ArrowLeft", "ArrowUp", "ArrowDown", "Space"];
+  if (gameState.isPlaying && gameControlKeys.includes(event.code)) {
+    event.preventDefault();
+  }
+
+  if (event.code === "KeyR") {
+    if (!event.repeat) {
+      restartGame();
+    }
+    return;
+  }
+
+  if (event.code === "Space") {
+    if (event.repeat || !gameState.isPlaying || gameState.isGameOver) {
+      return;
+    }
+    if (gameState.isPaused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
+    return;
+  }
+
+  if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
+    return;
+  }
+
+  const selectedReflector = reflectors[selectedReflectorIndex];
+  if (event.code === "ArrowLeft") {
+    selectedReflector.angle -= 0.16;
+  } else if (event.code === "ArrowUp") {
+    selectedReflector.rotationSpeed = Math.min(
+      MAX_ROTATION_SPEED,
+      selectedReflector.rotationSpeed + ROTATION_SPEED_STEP
+    );
+  } else if (event.code === "ArrowDown") {
+    selectedReflector.rotationSpeed = Math.max(
+      MIN_ROTATION_SPEED,
+      selectedReflector.rotationSpeed - ROTATION_SPEED_STEP
+    );
+  }
+}
+
+function handlePointerDown(event) {
+  const position = getCanvasPosition(event);
+  const hitIndex = findReflectorAt(position);
+  if (hitIndex === -1) {
+    return;
+  }
+
+  event.preventDefault();
+  selectedReflectorIndex = hitIndex;
+  activePointerId = event.pointerId;
+  const reflector = reflectors[hitIndex];
+  dragOffset = {
+    x: reflector.x - position.x,
+    y: reflector.y - position.y
+  };
+  canvas.setPointerCapture(event.pointerId);
+}
+
+function handlePointerMove(event) {
+  const position = getCanvasPosition(event);
+  if (activePointerId === event.pointerId) {
+    const reflector = reflectors[selectedReflectorIndex];
+    reflector.x = clamp(position.x + dragOffset.x, 40, GAME_WIDTH - 40);
+    reflector.y = clamp(position.y + dragOffset.y, 40, GAME_HEIGHT - 40);
+    return;
+  }
+
+  canvas.style.cursor = findReflectorAt(position) === -1 ? "crosshair" : "pointer";
+}
+
+function finishPointerInteraction(event) {
+  if (activePointerId !== event.pointerId) {
+    return;
+  }
+
+  activePointerId = null;
+  if (canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+}
+
+function getCanvasPosition(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - bounds.left) / bounds.width) * GAME_WIDTH,
+    y: ((event.clientY - bounds.top) / bounds.height) * GAME_HEIGHT
+  };
+}
+
+function findReflectorAt(position) {
+  let nearestIndex = -1;
+  let nearestDistance = Infinity;
+
+  reflectors.forEach((reflector, index) => {
+    const deltaX = position.x - reflector.x;
+    const deltaY = position.y - reflector.y;
+    const alongReflector =
+      deltaX * Math.cos(reflector.angle) + deltaY * Math.sin(reflector.angle);
+    const nearestPoint = clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH);
+    const acrossReflector = Math.abs(
+      -deltaX * Math.sin(reflector.angle) + deltaY * Math.cos(reflector.angle)
+    );
+    const distance = Math.hypot(alongReflector - nearestPoint, acrossReflector);
+
+    if (distance <= 20 && distance < nearestDistance) {
+      nearestIndex = index;
+      nearestDistance = distance;
+    }
+  });
+
+  return nearestIndex;
+}
+
+function clamp(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+// Rotate reflectors continuously while gameplay is active.
+function updateReflectors(deltaTime) {
+  if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
+    return;
+  }
+
+  reflectors.forEach((reflector) => {
+    reflector.angle += reflector.rotationSpeed * deltaTime;
+  });
+}
+
 // Decrease the timer only during active, unpaused gameplay.
 function trackGameTimer(deltaTime) {
   if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
     return;
   }
 
+  const previousDisplayTime = formatTime(gameState.timeRemaining);
   gameState.timeRemaining = Math.max(0, gameState.timeRemaining - deltaTime);
-  updateHUD();
+  if (formatTime(gameState.timeRemaining) !== previousDisplayTime) {
+    updateHUD();
+  }
 
   if (gameState.timeRemaining === 0) {
     endGame("TIME'S UP");
@@ -297,9 +478,78 @@ function draw() {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGlowingLight();
+  drawReflectors();
   drawGameTitle();
   drawFpsCounter();
+  drawSelectedReflectorStatus();
   drawGameStatus();
+}
+
+function drawReflectors() {
+  reflectors.forEach((reflector, index) => {
+    const isSelected = index === selectedReflectorIndex;
+    context.save();
+    context.translate(reflector.x, reflector.y);
+
+    if (isSelected) {
+      context.beginPath();
+      context.arc(0, 0, 31, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(255, 224, 135, 0.8)";
+      context.lineWidth = 2;
+      context.setLineDash([4, 5]);
+      context.stroke();
+      context.setLineDash([]);
+    }
+
+    context.rotate(reflector.angle);
+    context.lineCap = "round";
+    context.shadowColor = isSelected ? "#ffe087" : "#8fe8bd";
+    context.shadowBlur = isSelected ? 18 : 10;
+    context.strokeStyle = "#183d32";
+    context.lineWidth = 15;
+    context.beginPath();
+    context.moveTo(-REFLECTOR_HALF_LENGTH, 0);
+    context.lineTo(REFLECTOR_HALF_LENGTH, 0);
+    context.stroke();
+
+    const mirrorGradient = context.createLinearGradient(
+      -REFLECTOR_HALF_LENGTH,
+      -5,
+      REFLECTOR_HALF_LENGTH,
+      5
+    );
+    mirrorGradient.addColorStop(0, "#9fe9c0");
+    mirrorGradient.addColorStop(0.5, isSelected ? "#fff0b0" : "#e4fff0");
+    mirrorGradient.addColorStop(1, "#80cda9");
+    context.strokeStyle = mirrorGradient;
+    context.lineWidth = 7;
+    context.beginPath();
+    context.moveTo(-REFLECTOR_HALF_LENGTH, 0);
+    context.lineTo(REFLECTOR_HALF_LENGTH, 0);
+    context.stroke();
+
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.arc(0, 0, 5, 0, Math.PI * 2);
+    context.fillStyle = isSelected ? "#ffe087" : "#d9ffea";
+    context.fill();
+    context.restore();
+  });
+}
+
+function drawSelectedReflectorStatus() {
+  const selectedReflector = reflectors[selectedReflectorIndex];
+  context.save();
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  context.font = "12px Arial, Helvetica, sans-serif";
+  context.fillStyle = "rgba(220, 241, 226, 0.85)";
+  context.fillText(
+    `REFLECTOR ${selectedReflectorIndex + 1}  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}`,
+    18,
+    16
+  );
+  context.restore();
 }
 
 // Paint a dark forest floor with softly glowing fungal threads.
