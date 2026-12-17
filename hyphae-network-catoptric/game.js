@@ -13,6 +13,7 @@ let restartButton;
 let selectedReflectorIndex = 0;
 let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
+let sunbeamRays = [];
 
 const reflectorDefaults = [
   { x: 275, y: 365, angle: -0.45, rotationSpeed: 0.35, material: "gold" },
@@ -24,9 +25,33 @@ const reflectors = reflectorDefaults.map((reflector) => ({
   targetAngle: reflector.angle
 }));
 const REFLECTOR_HALF_LENGTH = 42;
+const REFLECTOR_CURVE = 12.5 / (REFLECTOR_HALF_LENGTH * REFLECTOR_HALF_LENGTH);
+const REFLECTOR_VERTEX_Y = -4.5;
 const MIN_ROTATION_SPEED = 0;
 const MAX_ROTATION_SPEED = 2;
 const ROTATION_SPEED_STEP = 0.15;
+const SUNLIGHT_SOURCE = { x: 66, y: 310 };
+const SUNLIGHT_ANGLE = Math.atan2(
+  365 + REFLECTOR_VERTEX_Y - SUNLIGHT_SOURCE.y,
+  275 - SUNLIGHT_SOURCE.x
+);
+const SUNBEAM_ANGLE_OFFSETS = [-0.022, 0, 0.022];
+const SUNLIGHT_TARGET = { x: 500, y: 390, radius: 34 };
+const SUNLIGHT_OBSTACLES = [
+  { x: 74, y: 472, radius: 37 },
+  { x: 160, y: 502, radius: 25 },
+  { x: 194, y: 516, radius: 17 },
+  { x: 227, y: 523, radius: 12 },
+  { x: 429, y: 532, radius: 20 },
+  { x: 784, y: 518, radius: 18 },
+  { x: 819, y: 526, radius: 12 },
+  { x: 832, y: 500, radius: 27 },
+  { x: 909, y: 476, radius: 40 }
+];
+const SUNLIGHT_ENERGY_DRAIN_RATE = 0.35;
+const SUNLIGHT_ENERGY_RESTORE_RATE = 7;
+const SUNLIGHT_ENERGY_UPDATE_INTERVAL = 0.2;
+const MAX_SUNLIGHT_REFLECTIONS = 3;
 
 const gameState = {
   currentLevel: 1,
@@ -39,6 +64,8 @@ const gameState = {
   isLevelComplete: false,
   elapsedTime: 0,
   lightPulse: 0,
+  sunlightTargetLit: false,
+  sunlightEnergyElapsed: 0,
   fps: 0,
   fpsFrames: 0,
   fpsWindowStart: null,
@@ -117,7 +144,9 @@ function initializeNewGame() {
     isGameOver: false,
     isLevelComplete: false,
     endMessage: "",
-    elapsedTime: 0
+    elapsedTime: 0,
+    sunlightTargetLit: false,
+    sunlightEnergyElapsed: 0
   });
 
   updateHUD();
@@ -294,6 +323,7 @@ function update(deltaTime, timestamp) {
   gameState.lightPulse = Math.sin(gameState.elapsedTime * 2.2);
   trackGameTimer(deltaTime);
   updateReflectors(deltaTime);
+  updateSunlight(deltaTime);
   gameState.fpsFrames += 1;
 
   if (gameState.fpsWindowStart === null) {
@@ -433,13 +463,10 @@ function findReflectorAt(position) {
       deltaX * Math.cos(reflector.angle) + deltaY * Math.sin(reflector.angle);
     const acrossReflector =
       -deltaX * Math.sin(reflector.angle) + deltaY * Math.cos(reflector.angle);
-    const surfaceY =
-      (Math.pow(clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH), 2) /
-        Math.pow(REFLECTOR_HALF_LENGTH, 2)) *
-        12 -
-      12;
+    const surfaceX = clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH);
+    const surfaceY = REFLECTOR_CURVE * surfaceX * surfaceX + REFLECTOR_VERTEX_Y;
     const distance = Math.hypot(
-      alongReflector - clamp(alongReflector, -REFLECTOR_HALF_LENGTH, REFLECTOR_HALF_LENGTH),
+      alongReflector - surfaceX,
       acrossReflector - surfaceY
     );
 
@@ -473,6 +500,196 @@ function updateReflectors(deltaTime) {
   });
 }
 
+function updateSunlight(deltaTime) {
+  sunbeamRays = SUNBEAM_ANGLE_OFFSETS.map((angleOffset, index) =>
+    traceSunlightRay(angleOffset, index)
+  );
+  gameState.sunlightTargetLit = sunbeamRays[1].targetHit;
+
+  if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
+    return;
+  }
+
+  gameState.sunlightEnergyElapsed += deltaTime;
+  if (gameState.sunlightEnergyElapsed < SUNLIGHT_ENERGY_UPDATE_INTERVAL) {
+    return;
+  }
+
+  const elapsed = gameState.sunlightEnergyElapsed;
+  gameState.sunlightEnergyElapsed = 0;
+  if (gameState.sunlightTargetLit) {
+    restoreEnergy(SUNLIGHT_ENERGY_RESTORE_RATE * elapsed);
+  } else {
+    reduceEnergy(SUNLIGHT_ENERGY_DRAIN_RATE * elapsed);
+  }
+}
+
+function traceSunlightRay(angleOffset, rayIndex) {
+  const angle = SUNLIGHT_ANGLE + angleOffset;
+  const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+  let origin = {
+    x: SUNLIGHT_SOURCE.x,
+    y: SUNLIGHT_SOURCE.y + (rayIndex - 1) * 3
+  };
+  let targetHit = false;
+  const segments = [];
+
+  for (let reflectionCount = 0; reflectionCount <= MAX_SUNLIGHT_REFLECTIONS; reflectionCount += 1) {
+    let nearestDistance = getRayCanvasExitDistance(origin, direction);
+    let hitType = "edge";
+    let reflectorHit = null;
+    const targetDistance = getRayCircleIntersection(origin, direction, SUNLIGHT_TARGET);
+
+    if (targetDistance !== null && targetDistance < nearestDistance) {
+      nearestDistance = targetDistance;
+      hitType = "target";
+    }
+
+    const obstacleHit = findRayObstacleIntersection(origin, direction);
+    if (obstacleHit && obstacleHit.distance < nearestDistance) {
+      nearestDistance = obstacleHit.distance;
+      hitType = "obstacle";
+    }
+
+    if (reflectionCount < MAX_SUNLIGHT_REFLECTIONS) {
+      reflectorHit = findRayReflectorIntersection(origin, direction);
+      if (reflectorHit && reflectorHit.distance < nearestDistance) {
+        nearestDistance = reflectorHit.distance;
+        hitType = "reflector";
+      }
+    }
+
+    const end = {
+      x: origin.x + direction.x * nearestDistance,
+      y: origin.y + direction.y * nearestDistance
+    };
+    segments.push({ start: origin, end, hitType });
+
+    if (hitType === "target") {
+      targetHit = true;
+      break;
+    }
+    if (hitType !== "reflector" || !reflectorHit) {
+      break;
+    }
+
+    const reflector = reflectorHit.reflector;
+    const tangentAngle =
+      reflector.angle + Math.atan(2 * REFLECTOR_CURVE * reflectorHit.localX);
+    const incomingAngle = Math.atan2(direction.y, direction.x);
+    const reflectedAngle = 2 * tangentAngle - incomingAngle;
+    direction.x = Math.cos(reflectedAngle);
+    direction.y = Math.sin(reflectedAngle);
+    origin = {
+      x: end.x + direction.x * 0.75,
+      y: end.y + direction.y * 0.75
+    };
+  }
+
+  return { segments, targetHit };
+}
+
+function findRayReflectorIntersection(origin, direction) {
+  let nearestHit = null;
+
+  reflectors.forEach((reflector) => {
+    const cosine = Math.cos(reflector.angle);
+    const sine = Math.sin(reflector.angle);
+    const offsetX = origin.x - reflector.x;
+    const offsetY = origin.y - reflector.y;
+    const localOriginX = offsetX * cosine + offsetY * sine;
+    const localOriginY = -offsetX * sine + offsetY * cosine;
+    const localDirectionX = direction.x * cosine + direction.y * sine;
+    const localDirectionY = -direction.x * sine + direction.y * cosine;
+    const quadraticA = REFLECTOR_CURVE * localDirectionX * localDirectionX;
+    const quadraticB =
+      2 * REFLECTOR_CURVE * localOriginX * localDirectionX - localDirectionY;
+    const quadraticC =
+      REFLECTOR_CURVE * localOriginX * localOriginX +
+      REFLECTOR_VERTEX_Y -
+      localOriginY;
+    let roots = [];
+
+    if (Math.abs(quadraticA) < 1e-8) {
+      if (Math.abs(quadraticB) >= 1e-8) {
+        roots = [-quadraticC / quadraticB];
+      }
+    } else {
+      const discriminant = quadraticB * quadraticB - 4 * quadraticA * quadraticC;
+      if (discriminant >= 0) {
+        const squareRoot = Math.sqrt(discriminant);
+        roots = [
+          (-quadraticB - squareRoot) / (2 * quadraticA),
+          (-quadraticB + squareRoot) / (2 * quadraticA)
+        ];
+      }
+    }
+
+    roots.forEach((distance) => {
+      if (distance <= 0.5 || (nearestHit && distance >= nearestHit.distance)) {
+        return;
+      }
+
+      const localX = localOriginX + localDirectionX * distance;
+      if (Math.abs(localX) > REFLECTOR_HALF_LENGTH) {
+        return;
+      }
+
+      nearestHit = { distance, reflector, localX };
+    });
+  });
+
+  return nearestHit;
+}
+
+function findRayObstacleIntersection(origin, direction) {
+  let nearestHit = null;
+
+  SUNLIGHT_OBSTACLES.forEach((obstacle) => {
+    const distance = getRayCircleIntersection(origin, direction, obstacle);
+    if (distance !== null && (!nearestHit || distance < nearestHit.distance)) {
+      nearestHit = { distance };
+    }
+  });
+
+  return nearestHit;
+}
+
+function getRayCircleIntersection(origin, direction, circle) {
+  const offsetX = origin.x - circle.x;
+  const offsetY = origin.y - circle.y;
+  const projection = offsetX * direction.x + offsetY * direction.y;
+  const constant = offsetX * offsetX + offsetY * offsetY - circle.radius * circle.radius;
+  const discriminant = projection * projection - constant;
+
+  if (constant <= 0) {
+    return 0;
+  }
+  if (discriminant < 0) {
+    return null;
+  }
+
+  const distance = -projection - Math.sqrt(discriminant);
+  return distance > 0.5 ? distance : null;
+}
+
+function getRayCanvasExitDistance(origin, direction) {
+  const distances = [];
+
+  if (direction.x > 0) {
+    distances.push((GAME_WIDTH - origin.x) / direction.x);
+  } else if (direction.x < 0) {
+    distances.push(-origin.x / direction.x);
+  }
+  if (direction.y > 0) {
+    distances.push((GAME_HEIGHT - origin.y) / direction.y);
+  } else if (direction.y < 0) {
+    distances.push(-origin.y / direction.y);
+  }
+
+  return Math.min(...distances.filter((distance) => distance >= 0));
+}
+
 // Decrease the timer only during active, unpaused gameplay.
 function trackGameTimer(deltaTime) {
   if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
@@ -495,6 +712,7 @@ function draw() {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGlowingLight();
+  drawSunbeams();
   drawReflectors();
   drawGameTitle();
   drawFpsCounter();
@@ -625,7 +843,7 @@ function drawSelectedReflectorStatus() {
   context.shadowColor = "#30235f";
   context.shadowBlur = 5;
   context.fillText(
-    `REFLECTOR ${selectedReflectorIndex + 1}  |  ANGLE ${angleDegrees}°  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}`,
+    `REFLECTOR ${selectedReflectorIndex + 1}  |  ANGLE ${angleDegrees}°  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}  |  ${gameState.sunlightTargetLit ? "TARGET LIT" : "TARGET DARK"}`,
     18,
     16
   );
@@ -888,7 +1106,7 @@ function drawHyphaeNetwork() {
 
 // Add a slowly pulsing rainbow glow to the forest clearing.
 function drawGlowingLight() {
-  const radius = 112 + gameState.lightPulse * 10;
+  const radius = 112 + gameState.lightPulse * 10 + (gameState.sunlightTargetLit ? 8 : 0);
   const light = context.createRadialGradient(500, 390, 2, 500, 390, radius);
   light.addColorStop(0, "rgba(255, 255, 198, 0.94)");
   light.addColorStop(0.18, "rgba(145, 255, 220, 0.5)");
@@ -901,10 +1119,170 @@ function drawGlowingLight() {
   context.save();
   context.beginPath();
   context.arc(500, 390, 3 + gameState.lightPulse * 0.5, 0, Math.PI * 2);
-  context.fillStyle = "#fff8b4";
-  context.shadowColor = "#fff084";
-  context.shadowBlur = 24;
+  context.fillStyle = gameState.sunlightTargetLit ? "#fff3a1" : "#fff8b4";
+  context.shadowColor = gameState.sunlightTargetLit ? "#ffb544" : "#fff084";
+  context.shadowBlur = gameState.sunlightTargetLit ? 34 : 24;
   context.fill();
+
+  if (gameState.sunlightTargetLit) {
+    context.beginPath();
+    context.arc(500, 390, 25 + gameState.lightPulse * 2, 0, Math.PI * 2);
+    context.strokeStyle = "rgba(255, 219, 112, 0.88)";
+    context.lineWidth = 3;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawSunbeams() {
+  sunbeamRays.forEach((ray, rayIndex) => {
+    ray.segments.forEach((segment, segmentIndex) => {
+      const { start, end } = segment;
+      const pulse = (Math.sin(gameState.elapsedTime * 5 + rayIndex) + 1) * 0.5;
+
+      context.save();
+      context.lineCap = "round";
+      context.beginPath();
+      context.moveTo(start.x, start.y);
+      context.lineTo(end.x, end.y);
+      context.strokeStyle = `rgba(255, 183, 62, ${0.18 + pulse * 0.1})`;
+      context.lineWidth = rayIndex === 1 ? 14 : 9;
+      context.shadowColor = "#ffb531";
+      context.shadowBlur = 22;
+      context.stroke();
+
+      const beamGradient = context.createLinearGradient(start.x, start.y, end.x, end.y);
+      beamGradient.addColorStop(0, "rgba(255, 244, 153, 0.84)");
+      beamGradient.addColorStop(0.55, "rgba(255, 211, 91, 0.9)");
+      beamGradient.addColorStop(1, "rgba(255, 153, 55, 0.92)");
+      context.strokeStyle = beamGradient;
+      context.lineWidth = rayIndex === 1 ? 3.5 : 2;
+      context.shadowColor = "#fff0a0";
+      context.shadowBlur = 10;
+      context.stroke();
+
+      context.setLineDash([6, 17]);
+      context.lineDashOffset = -(gameState.elapsedTime * 74 + rayIndex * 9) % 23;
+      context.strokeStyle = "rgba(255, 255, 205, 0.88)";
+      context.lineWidth = 2;
+      context.shadowBlur = 5;
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+
+      drawSunbeamSparkles(segment, rayIndex, segmentIndex);
+      if (segment.hitType === "obstacle") {
+        drawSunbeamImpact(end, pulse);
+      }
+    });
+  });
+
+  drawSunlightSource();
+}
+
+function drawSunbeamSparkles(segment, rayIndex, segmentIndex) {
+  const deltaX = segment.end.x - segment.start.x;
+  const deltaY = segment.end.y - segment.start.y;
+  const segmentLength = Math.hypot(deltaX, deltaY);
+  if (segmentLength < 24) {
+    return;
+  }
+
+  for (let sparkleIndex = 0; sparkleIndex < 2; sparkleIndex += 1) {
+    const progress =
+      (gameState.elapsedTime * 0.24 +
+        rayIndex * 0.31 +
+        segmentIndex * 0.17 +
+        sparkleIndex * 0.5) %
+      1;
+    const x = segment.start.x + deltaX * progress;
+    const y = segment.start.y + deltaY * progress;
+    const size = 1.5 + (Math.sin(gameState.elapsedTime * 8 + sparkleIndex) + 1) * 1.1;
+
+    context.save();
+    context.globalAlpha = 0.52 + (Math.sin(gameState.elapsedTime * 6 + sparkleIndex) + 1) * 0.2;
+    context.strokeStyle = sparkleIndex === 0 ? "#fffbd0" : "#ffdc86";
+    context.lineWidth = 1.5;
+    context.shadowColor = "#ffe887";
+    context.shadowBlur = 8;
+    context.beginPath();
+    context.moveTo(x - size, y);
+    context.lineTo(x + size, y);
+    context.moveTo(x, y - size);
+    context.lineTo(x, y + size);
+    context.stroke();
+    context.restore();
+  }
+}
+
+function drawSunbeamImpact(position, pulse) {
+  context.save();
+  context.beginPath();
+  context.arc(position.x, position.y, 5 + pulse * 3, 0, Math.PI * 2);
+  context.fillStyle = "rgba(255, 190, 83, 0.78)";
+  context.shadowColor = "#ff7d37";
+  context.shadowBlur = 18;
+  context.fill();
+  context.restore();
+}
+
+function drawSunlightSource() {
+  const sourcePulse = (Math.sin(gameState.elapsedTime * 4) + 1) * 0.5;
+  const glow = context.createRadialGradient(
+    SUNLIGHT_SOURCE.x,
+    SUNLIGHT_SOURCE.y,
+    2,
+    SUNLIGHT_SOURCE.x,
+    SUNLIGHT_SOURCE.y,
+    38 + sourcePulse * 5
+  );
+  glow.addColorStop(0, "rgba(255, 255, 197, 0.9)");
+  glow.addColorStop(0.36, "rgba(255, 209, 99, 0.38)");
+  glow.addColorStop(1, "rgba(255, 190, 86, 0)");
+  context.fillStyle = glow;
+  context.fillRect(
+    SUNLIGHT_SOURCE.x - 44,
+    SUNLIGHT_SOURCE.y - 44,
+    88,
+    88
+  );
+
+  context.save();
+  context.translate(SUNLIGHT_SOURCE.x, SUNLIGHT_SOURCE.y);
+  context.rotate(gameState.elapsedTime * 0.12);
+  for (let rayIndex = 0; rayIndex < 8; rayIndex += 1) {
+    context.rotate(Math.PI / 4);
+    context.beginPath();
+    context.moveTo(-2, -16);
+    context.lineTo(0, -23 - sourcePulse * 2);
+    context.lineTo(2, -16);
+    context.closePath();
+    context.fillStyle = "#ffd760";
+    context.fill();
+  }
+  context.restore();
+
+  context.save();
+  context.beginPath();
+  context.arc(SUNLIGHT_SOURCE.x, SUNLIGHT_SOURCE.y, 15, 0, Math.PI * 2);
+  const sunGradient = context.createRadialGradient(
+    SUNLIGHT_SOURCE.x - 5,
+    SUNLIGHT_SOURCE.y - 7,
+    1,
+    SUNLIGHT_SOURCE.x,
+    SUNLIGHT_SOURCE.y,
+    17
+  );
+  sunGradient.addColorStop(0, "#fffbd1");
+  sunGradient.addColorStop(0.55, "#ffe16e");
+  sunGradient.addColorStop(1, "#f7a43c");
+  context.fillStyle = sunGradient;
+  context.strokeStyle = "#fff1a1";
+  context.lineWidth = 2;
+  context.shadowColor = "#ffd85f";
+  context.shadowBlur = 12;
+  context.fill();
+  context.stroke();
   context.restore();
 }
 
