@@ -494,8 +494,8 @@ function drawReflectors() {
     if (isSelected) {
       context.beginPath();
       context.arc(0, 0, 31, 0, Math.PI * 2);
-      context.strokeStyle = "rgba(255, 224, 135, 0.8)";
-      context.lineWidth = 2;
+      context.strokeStyle = "#fff07c";
+      context.lineWidth = 3;
       context.setLineDash([4, 5]);
       context.stroke();
       context.setLineDash([]);
@@ -503,10 +503,10 @@ function drawReflectors() {
 
     context.rotate(reflector.angle);
     context.lineCap = "round";
-    context.shadowColor = isSelected ? "#ffe087" : "#8fe8bd";
-    context.shadowBlur = isSelected ? 18 : 10;
-    context.strokeStyle = "#183d32";
-    context.lineWidth = 15;
+    context.shadowColor = isSelected ? "#ffe66e" : "#84f4f4";
+    context.shadowBlur = isSelected ? 22 : 14;
+    context.strokeStyle = "#55417e";
+    context.lineWidth = 17;
     context.beginPath();
     context.moveTo(-REFLECTOR_HALF_LENGTH, 0);
     context.lineTo(REFLECTOR_HALF_LENGTH, 0);
@@ -518,9 +518,9 @@ function drawReflectors() {
       REFLECTOR_HALF_LENGTH,
       5
     );
-    mirrorGradient.addColorStop(0, "#9fe9c0");
-    mirrorGradient.addColorStop(0.5, isSelected ? "#fff0b0" : "#e4fff0");
-    mirrorGradient.addColorStop(1, "#80cda9");
+    mirrorGradient.addColorStop(0, "#ff8fc9");
+    mirrorGradient.addColorStop(0.48, isSelected ? "#fff39a" : "#b9fbff");
+    mirrorGradient.addColorStop(1, "#79f0c1");
     context.strokeStyle = mirrorGradient;
     context.lineWidth = 7;
     context.beginPath();
@@ -531,7 +531,7 @@ function drawReflectors() {
     context.shadowBlur = 0;
     context.beginPath();
     context.arc(0, 0, 5, 0, Math.PI * 2);
-    context.fillStyle = isSelected ? "#ffe087" : "#d9ffea";
+    context.fillStyle = isSelected ? "#fff07c" : "#ffffff";
     context.fill();
     context.restore();
   });
@@ -542,8 +542,10 @@ function drawSelectedReflectorStatus() {
   context.save();
   context.textAlign = "left";
   context.textBaseline = "top";
-  context.font = "12px Arial, Helvetica, sans-serif";
-  context.fillStyle = "rgba(220, 241, 226, 0.85)";
+  context.font = "700 12px 'Trebuchet MS', Arial, sans-serif";
+  context.fillStyle = "#fff8d8";
+  context.shadowColor = "#30235f";
+  context.shadowBlur = 5;
   context.fillText(
     `REFLECTOR ${selectedReflectorIndex + 1}  |  SPEED ${selectedReflector.rotationSpeed.toFixed(2)}`,
     18,
@@ -552,61 +554,268 @@ function drawSelectedReflectorStatus() {
   context.restore();
 }
 
-// Paint a dark forest floor with softly glowing fungal threads.
+// Paint a bright cavern sky, rolling forest floor, and floating spores.
 function drawBackground() {
-  const background = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-  background.addColorStop(0, "#111b17");
-  background.addColorStop(0.62, "#101812");
-  background.addColorStop(1, "#080d0b");
-  context.fillStyle = background;
+  const sky = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+  sky.addColorStop(0, "#4da9db");
+  sky.addColorStop(0.48, "#8de9db");
+  sky.addColorStop(1, "#b8f1b1");
+  context.fillStyle = sky;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  const ambientGlow = context.createRadialGradient(500, 300, 30, 500, 300, 470);
-  ambientGlow.addColorStop(0, "rgba(49, 102, 66, 0.18)");
-  ambientGlow.addColorStop(1, "rgba(6, 10, 8, 0)");
-  context.fillStyle = ambientGlow;
+  const sunbeam = context.createRadialGradient(500, 320, 10, 500, 320, 420);
+  sunbeam.addColorStop(0, "rgba(255, 244, 151, 0.62)");
+  sunbeam.addColorStop(0.42, "rgba(255, 221, 159, 0.2)");
+  sunbeam.addColorStop(1, "rgba(255, 255, 255, 0)");
+  context.fillStyle = sunbeam;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-  drawHyphaeNetwork();
-}
-
-// Draw a few branching lines as a subtle hint of the underground network.
-function drawHyphaeNetwork() {
-  const networkGlow = 0.42 + (gameState.lightPulse + 1) * 0.08;
-  const threadColor = context.createLinearGradient(0, 270, GAME_WIDTH, 460);
-  threadColor.addColorStop(0, "rgba(95, 211, 135, 0.08)");
-  threadColor.addColorStop(0.5, `rgba(125, 231, 153, ${networkGlow * 0.32})`);
-  threadColor.addColorStop(1, "rgba(173, 112, 220, 0.12)");
 
   context.save();
   context.beginPath();
-  context.moveTo(0, 405);
-  context.bezierCurveTo(180, 388, 190, 325, 360, 370);
-  context.bezierCurveTo(515, 410, 575, 330, 715, 365);
-  context.bezierCurveTo(840, 395, 900, 335, 1000, 350);
-  context.moveTo(175, 383);
-  context.quadraticCurveTo(218, 312, 280, 298);
-  context.moveTo(565, 374);
-  context.quadraticCurveTo(615, 300, 690, 292);
-  context.moveTo(820, 378);
-  context.quadraticCurveTo(860, 445, 930, 455);
-  context.strokeStyle = threadColor;
-  context.lineWidth = 2;
-  context.lineCap = "round";
-  context.shadowColor = "#6bdc91";
-  context.shadowBlur = 12;
+  context.moveTo(0, 0);
+  context.lineTo(GAME_WIDTH, 0);
+  context.lineTo(GAME_WIDTH, 66);
+  context.bezierCurveTo(840, 98, 786, 45, 695, 72);
+  context.bezierCurveTo(565, 112, 462, 55, 350, 78);
+  context.bezierCurveTo(225, 105, 121, 51, 0, 92);
+  context.closePath();
+  const caveCeiling = context.createLinearGradient(0, 0, 0, 100);
+  caveCeiling.addColorStop(0, "#384b82");
+  caveCeiling.addColorStop(1, "#5666a0");
+  context.fillStyle = caveCeiling;
+  context.fill();
+  context.strokeStyle = "rgba(191, 170, 255, 0.72)";
+  context.lineWidth = 5;
+  context.stroke();
+  context.restore();
+
+  const farHill = context.createLinearGradient(0, 330, 0, 510);
+  farHill.addColorStop(0, "#5bc89b");
+  farHill.addColorStop(1, "#339879");
+  context.fillStyle = farHill;
+  context.beginPath();
+  context.moveTo(0, 425);
+  context.bezierCurveTo(155, 360, 248, 428, 368, 399);
+  context.bezierCurveTo(521, 362, 627, 425, 762, 394);
+  context.bezierCurveTo(856, 374, 927, 404, GAME_WIDTH, 374);
+  context.lineTo(GAME_WIDTH, GAME_HEIGHT);
+  context.lineTo(0, GAME_HEIGHT);
+  context.closePath();
+  context.fill();
+
+  const ground = context.createLinearGradient(0, 470, 0, GAME_HEIGHT);
+  ground.addColorStop(0, "#49bd75");
+  ground.addColorStop(1, "#25845d");
+  context.fillStyle = ground;
+  context.beginPath();
+  context.moveTo(0, 482);
+  context.bezierCurveTo(126, 452, 206, 500, 320, 480);
+  context.bezierCurveTo(440, 454, 526, 493, 640, 476);
+  context.bezierCurveTo(779, 453, 884, 493, GAME_WIDTH, 465);
+  context.lineTo(GAME_WIDTH, GAME_HEIGHT);
+  context.lineTo(0, GAME_HEIGHT);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#b5f27d";
+  context.lineWidth = 7;
+  context.stroke();
+
+  drawForestDetails();
+  drawHyphaeNetwork();
+}
+
+function drawForestDetails() {
+  const spores = [
+    [78, 152, 4], [188, 118, 3], [323, 164, 4], [438, 112, 3],
+    [606, 151, 4], [737, 123, 3], [882, 169, 4], [947, 224, 3],
+    [127, 280, 3], [844, 300, 4], [390, 335, 3], [676, 286, 3]
+  ];
+
+  spores.forEach(([x, y, size], index) => {
+    const bob = Math.sin(gameState.elapsedTime * 1.4 + index) * 5;
+    context.save();
+    context.globalAlpha = 0.65 + (Math.sin(gameState.elapsedTime * 2 + index) + 1) * 0.15;
+    context.beginPath();
+    context.arc(x, y + bob, size, 0, Math.PI * 2);
+    context.fillStyle = index % 3 === 0 ? "#fff28b" : index % 3 === 1 ? "#ff9cdb" : "#a8f8ff";
+    context.shadowColor = context.fillStyle;
+    context.shadowBlur = 12;
+    context.fill();
+    context.restore();
+  });
+
+  drawPebble(194, 516, 1.1, "#9ab0d4");
+  drawPebble(227, 523, 0.72, "#b8a2d4");
+  drawPebble(784, 518, 1.2, "#94b2cd");
+  drawPebble(819, 526, 0.75, "#c2a9d8");
+
+  drawMushroom(74, 512, 92, "#ff79b8", "#ff8dcc");
+  drawMushroom(160, 527, 57, "#ffd35f", "#fff18a");
+  drawMushroom(909, 516, 94, "#a978f5", "#c5a0ff");
+  drawMushroom(832, 530, 61, "#54d8e6", "#9ffff1");
+  drawMushroom(429, 570, 43, "#ff8d72", "#ffd080");
+
+  drawPlant(25, 532, 1.05, "#8af078");
+  drawPlant(250, 541, 0.82, "#7be99b");
+  drawPlant(756, 539, 0.92, "#a8ef70");
+  drawPlant(972, 534, 1.12, "#89f08a");
+}
+
+function drawPebble(x, y, scale, color) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.beginPath();
+  context.ellipse(0, 0, 19, 12, -0.12, 0, Math.PI * 2);
+  const stone = context.createLinearGradient(0, -12, 0, 12);
+  stone.addColorStop(0, "#e0e8e7");
+  stone.addColorStop(1, color);
+  context.fillStyle = stone;
+  context.strokeStyle = "#526c87";
+  context.lineWidth = 3;
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.ellipse(-5, -4, 5, 2.5, -0.3, 0, Math.PI * 2);
+  context.fillStyle = "rgba(255, 255, 255, 0.62)";
+  context.fill();
+  context.restore();
+}
+
+function drawMushroom(x, baseY, size, capColor, glowColor) {
+  context.save();
+  context.translate(x, baseY);
+
+  const glow = context.createRadialGradient(0, -size * 0.55, 2, 0, -size * 0.55, size * 1.1);
+  glow.addColorStop(0, `${glowColor}55`);
+  glow.addColorStop(1, `${glowColor}00`);
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(0, -size * 0.55, size * 1.1, 0, Math.PI * 2);
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(-size * 0.19, -size * 0.43);
+  context.quadraticCurveTo(-size * 0.16, -size * 0.14, -size * 0.28, 0);
+  context.quadraticCurveTo(0, size * 0.08, size * 0.28, 0);
+  context.quadraticCurveTo(size * 0.16, -size * 0.14, size * 0.19, -size * 0.43);
+  context.closePath();
+  const stem = context.createLinearGradient(-size * 0.2, 0, size * 0.2, 0);
+  stem.addColorStop(0, "#fff3c9");
+  stem.addColorStop(0.5, "#fffdf0");
+  stem.addColorStop(1, "#c6f4df");
+  context.fillStyle = stem;
+  context.strokeStyle = "#57457e";
+  context.lineWidth = Math.max(2, size * 0.045);
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(-size * 0.58, -size * 0.43);
+  context.quadraticCurveTo(-size * 0.45, -size * 0.91, 0, -size * 0.87);
+  context.quadraticCurveTo(size * 0.47, -size * 0.92, size * 0.6, -size * 0.43);
+  context.quadraticCurveTo(size * 0.3, -size * 0.27, 0, -size * 0.38);
+  context.quadraticCurveTo(-size * 0.31, -size * 0.28, -size * 0.58, -size * 0.43);
+  context.closePath();
+  const cap = context.createLinearGradient(0, -size * 0.9, 0, -size * 0.3);
+  cap.addColorStop(0, "#fff0a0");
+  cap.addColorStop(0.22, capColor);
+  cap.addColorStop(1, capColor);
+  context.fillStyle = cap;
+  context.strokeStyle = "#57457e";
+  context.lineWidth = Math.max(2, size * 0.045);
+  context.shadowColor = glowColor;
+  context.shadowBlur = 16;
+  context.fill();
+  context.stroke();
+
+  context.shadowBlur = 0;
+  context.fillStyle = "rgba(255, 255, 255, 0.85)";
+  [[-0.29, -0.57], [0.02, -0.68], [0.31, -0.55]].forEach(([spotX, spotY]) => {
+    context.beginPath();
+    context.ellipse(size * spotX, size * spotY, size * 0.065, size * 0.09, -0.2, 0, Math.PI * 2);
+    context.fill();
+  });
+
+  context.fillStyle = "#443456";
+  context.beginPath();
+  context.arc(-size * 0.07, -size * 0.22, Math.max(1.5, size * 0.025), 0, Math.PI * 2);
+  context.arc(size * 0.07, -size * 0.22, Math.max(1.5, size * 0.025), 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(0, -size * 0.17, size * 0.045, 0.2, Math.PI - 0.2);
+  context.strokeStyle = "#e785a8";
+  context.lineWidth = Math.max(1.5, size * 0.025);
   context.stroke();
   context.restore();
 }
 
-// Add a slowly pulsing pool of light to the center of the scene.
+function drawPlant(x, baseY, scale, color) {
+  context.save();
+  context.translate(x, baseY);
+  context.scale(scale, scale);
+  context.lineCap = "round";
+  context.strokeStyle = "#426b69";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.quadraticCurveTo(-4, -26, 0, -51);
+  context.stroke();
+
+  [-1, 1].forEach((direction, index) => {
+    context.save();
+    context.translate(direction * 3, -18 - index * 13);
+    context.rotate(direction * -0.55);
+    context.beginPath();
+    context.ellipse(direction * 8, -8, 8, 18, direction * 0.35, 0, Math.PI * 2);
+    context.fillStyle = index === 0 ? color : "#b7f47d";
+    context.strokeStyle = "#426b69";
+    context.lineWidth = 2.5;
+    context.fill();
+    context.stroke();
+    context.restore();
+  });
+
+  context.beginPath();
+  context.arc(0, -53, 7, 0, Math.PI * 2);
+  context.fillStyle = "#ffe67d";
+  context.strokeStyle = "#426b69";
+  context.lineWidth = 2.5;
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+// Draw a few branching lines as glowing paths through the forest floor.
+function drawHyphaeNetwork() {
+  const networkGlow = 0.55 + (gameState.lightPulse + 1) * 0.12;
+  context.save();
+  context.beginPath();
+  context.moveTo(0, 461);
+  context.bezierCurveTo(188, 428, 243, 473, 374, 441);
+  context.bezierCurveTo(541, 414, 629, 469, 774, 438);
+  context.bezierCurveTo(876, 418, 924, 438, GAME_WIDTH, 415);
+  context.moveTo(181, 452);
+  context.quadraticCurveTo(214, 411, 255, 420);
+  context.moveTo(592, 448);
+  context.quadraticCurveTo(620, 399, 666, 411);
+  context.strokeStyle = `rgba(111, 255, 235, ${networkGlow})`;
+  context.lineWidth = 4;
+  context.lineCap = "round";
+  context.shadowColor = "#8fffea";
+  context.shadowBlur = 20;
+  context.stroke();
+  context.restore();
+}
+
+// Add a slowly pulsing rainbow glow to the forest clearing.
 function drawGlowingLight() {
-  const radius = 96 + gameState.lightPulse * 8;
+  const radius = 112 + gameState.lightPulse * 10;
   const light = context.createRadialGradient(500, 390, 2, 500, 390, radius);
-  light.addColorStop(0, "rgba(187, 255, 197, 0.82)");
-  light.addColorStop(0.12, "rgba(104, 239, 151, 0.34)");
-  light.addColorStop(0.48, "rgba(66, 194, 117, 0.1)");
-  light.addColorStop(1, "rgba(66, 194, 117, 0)");
+  light.addColorStop(0, "rgba(255, 255, 198, 0.94)");
+  light.addColorStop(0.18, "rgba(145, 255, 220, 0.5)");
+  light.addColorStop(0.55, "rgba(127, 223, 255, 0.2)");
+  light.addColorStop(1, "rgba(175, 134, 255, 0)");
 
   context.fillStyle = light;
   context.fillRect(500 - radius, 390 - radius, radius * 2, radius * 2);
@@ -614,9 +823,9 @@ function drawGlowingLight() {
   context.save();
   context.beginPath();
   context.arc(500, 390, 3 + gameState.lightPulse * 0.5, 0, Math.PI * 2);
-  context.fillStyle = "#d8ffe0";
-  context.shadowColor = "#91ffad";
-  context.shadowBlur = 18;
+  context.fillStyle = "#fff8b4";
+  context.shadowColor = "#fff084";
+  context.shadowBlur = 24;
   context.fill();
   context.restore();
 }
@@ -624,22 +833,54 @@ function drawGlowingLight() {
 // Display the game name and its subtitle on the canvas.
 function drawGameTitle() {
   context.save();
+  drawRoundedRect(203, 185, 594, 133, 28);
+  const banner = context.createLinearGradient(203, 185, 797, 318);
+  banner.addColorStop(0, "rgba(94, 77, 151, 0.84)");
+  banner.addColorStop(0.52, "rgba(86, 88, 161, 0.82)");
+  banner.addColorStop(1, "rgba(50, 133, 153, 0.84)");
+  context.fillStyle = banner;
+  context.fill();
+  context.strokeStyle = "#fff1a1";
+  context.lineWidth = 4;
+  context.stroke();
+
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.shadowColor = "rgba(116, 255, 162, 0.72)";
-  context.shadowBlur = 22;
-  context.fillStyle = "#eaffef";
-  context.font = "700 36px Arial, Helvetica, sans-serif";
-  context.fillText("HYPHAE NETWORK", GAME_WIDTH / 2, 218);
-  context.font = "700 27px Arial, Helvetica, sans-serif";
+  context.shadowColor = "#4b357c";
+  context.shadowBlur = 7;
+  context.lineJoin = "round";
+  context.lineWidth = 7;
+  context.strokeStyle = "#55427d";
+  context.fillStyle = "#fff49a";
+  context.font = "900 38px 'Trebuchet MS', 'Comic Sans MS', sans-serif";
+  context.strokeText("HYPHAE NETWORK", GAME_WIDTH / 2, 224);
+  context.fillText("HYPHAE NETWORK", GAME_WIDTH / 2, 224);
+  context.font = "900 28px 'Trebuchet MS', 'Comic Sans MS', sans-serif";
+  context.fillStyle = "#ffb5df";
+  context.strokeText("CATOPTRIC", GAME_WIDTH / 2, 263);
   context.fillText("CATOPTRIC", GAME_WIDTH / 2, 263);
 
   context.shadowBlur = 0;
-  context.fillStyle = "rgba(196, 224, 204, 0.78)";
-  context.font = "14px Arial, Helvetica, sans-serif";
-  context.letterSpacing = "3px";
+  context.fillStyle = "#effff2";
+  context.font = "bold 13px 'Trebuchet MS', Arial, sans-serif";
+  context.letterSpacing = "2px";
   context.fillText("ILLUMINATE THE UNDERGROUND", GAME_WIDTH / 2, 302);
   context.restore();
+}
+
+function drawRoundedRect(x, y, width, height, radius) {
+  const cornerRadius = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + cornerRadius, y);
+  context.lineTo(x + width - cornerRadius, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + cornerRadius);
+  context.lineTo(x + width, y + height - cornerRadius);
+  context.quadraticCurveTo(x + width, y + height, x + width - cornerRadius, y + height);
+  context.lineTo(x + cornerRadius, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - cornerRadius);
+  context.lineTo(x, y + cornerRadius);
+  context.quadraticCurveTo(x, y, x + cornerRadius, y);
+  context.closePath();
 }
 
 // Show the rolling FPS estimate in the top-right corner.
@@ -647,8 +888,10 @@ function drawFpsCounter() {
   context.save();
   context.textAlign = "right";
   context.textBaseline = "top";
-  context.font = "12px Arial, Helvetica, sans-serif";
-  context.fillStyle = "rgba(218, 245, 225, 0.76)";
+  context.font = "bold 12px 'Trebuchet MS', Arial, sans-serif";
+  context.fillStyle = "#fff8d8";
+  context.shadowColor = "#30235f";
+  context.shadowBlur = 5;
   context.fillText(`FPS: ${gameState.fps || "--"}`, GAME_WIDTH - 18, 16);
   context.restore();
 }
@@ -676,24 +919,36 @@ function drawGameStatus() {
   }
 
   context.save();
-  if (title) {
-    context.fillStyle = "rgba(3, 8, 6, 0.68)";
-    context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.shadowColor = "rgba(116, 255, 162, 0.7)";
-    context.shadowBlur = 20;
-    context.fillStyle = "#eaffef";
-    context.font = "700 38px Arial, Helvetica, sans-serif";
-    context.fillText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 22);
-  }
-
+  context.fillStyle = "rgba(57, 48, 113, 0.3)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  drawRoundedRect(220, 220, 560, 160, 30);
+  const statusPanel = context.createLinearGradient(220, 220, 780, 380);
+  statusPanel.addColorStop(0, "rgba(110, 82, 171, 0.94)");
+  statusPanel.addColorStop(1, "rgba(48, 135, 151, 0.94)");
+  context.fillStyle = statusPanel;
+  context.fill();
+  context.strokeStyle = "#fff1a1";
+  context.lineWidth = 5;
+  context.stroke();
   context.textAlign = "center";
   context.textBaseline = "middle";
+
+  if (title) {
+    context.shadowColor = "#4b357c";
+    context.shadowBlur = 10;
+    context.lineWidth = 6;
+    context.lineJoin = "round";
+    context.strokeStyle = "#55427d";
+    context.fillStyle = "#fff49a";
+    context.font = "900 38px 'Trebuchet MS', 'Comic Sans MS', sans-serif";
+    context.strokeText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
+    context.fillText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
+  }
+
   context.shadowBlur = 0;
-  context.fillStyle = "rgba(220, 241, 226, 0.9)";
-  context.font = "16px Arial, Helvetica, sans-serif";
-  context.fillText(message, GAME_WIDTH / 2, title ? GAME_HEIGHT / 2 + 24 : 350);
+  context.fillStyle = "#ffffff";
+  context.font = "bold 17px 'Trebuchet MS', Arial, sans-serif";
+  context.fillText(message, GAME_WIDTH / 2, title ? GAME_HEIGHT / 2 + 31 : 350);
   context.restore();
 }
 

@@ -3,10 +3,10 @@
 }
 
 :root {
-  color-scheme: dark;
-  font-family: Arial, Helvetica, sans-serif;
-  background: #070a0a;
-  color: #e8f0ed;
+  color-scheme: light;
+  font-family: "Trebuchet MS", "Arial Rounded MT Bold", "Comic Sans MS", sans-serif;
+  color: #44376f;
+  background: #d7f7e9;
 }
 
 body {
@@ -16,45 +16,45 @@ body {
   margin: 0;
   display: grid;
   place-items: center;
-  padding: clamp(16px, 3vw, 36px);
+  padding: clamp(16px, 3vw, 38px);
   overflow-x: hidden;
   background:
-    radial-gradient(ellipse at 50% 12%, rgb(54 32 73 / 35%), transparent 48%),
-    radial-gradient(ellipse at 12% 72%, rgb(19 79 58 / 30%), transparent 42%),
-    radial-gradient(ellipse at 88% 64%, rgb(49 25 68 / 24%), transparent 40%),
-    linear-gradient(155deg, #080b0b 5%, #0b1511 52%, #100b16 100%);
-  color: #e8f0ed;
+    radial-gradient(ellipse at 10% 12%, rgb(255 255 255 / 84%), transparent 29%),
+    radial-gradient(ellipse at 92% 18%, rgb(255 206 235 / 72%), transparent 27%),
+    radial-gradient(ellipse at 80% 92%, rgb(143 223 255 / 68%), transparent 34%),
+    linear-gradient(145deg, #c8f4e3, #ddf5ff 54%, #f8e5ff);
 }
 
 body::before {
   position: fixed;
   z-index: -1;
-  inset: -10%;
+  inset: 0;
   content: "";
   pointer-events: none;
-  opacity: 0.52;
+  opacity: 0.6;
   background:
-    radial-gradient(circle, rgb(174 255 198 / 75%) 0 1px, transparent 2px) 7% 22% / 137px 151px,
-    radial-gradient(circle, rgb(185 139 255 / 62%) 0 1px, transparent 2px) 82% 18% / 181px 169px,
-    radial-gradient(circle, rgb(106 255 207 / 55%) 0 1px, transparent 2px) 48% 76% / 211px 193px;
-  animation: spores-drift 18s ease-in-out infinite alternate;
+    radial-gradient(circle, #fff 0 2px, transparent 3px) 5% 22% / 123px 139px,
+    radial-gradient(circle, #ffe47b 0 2px, transparent 3px) 77% 18% / 173px 157px,
+    radial-gradient(circle, #ef9de5 0 2px, transparent 3px) 45% 78% / 191px 181px;
+  animation: firefly-drift 16s ease-in-out infinite alternate;
 }
 
 .game-shell {
   position: relative;
   z-index: 1;
-  width: min(100%, 1040px);
-  padding: clamp(20px, 3.5vw, 38px);
+  width: min(100%, 1080px);
+  padding: clamp(20px, 3.5vw, 40px);
   overflow: hidden;
   text-align: center;
-  border: 1px solid rgb(128 194 155 / 25%);
-  border-radius: 22px;
+  border: 3px solid rgb(255 255 255 / 92%);
+  border-radius: 34px;
   background:
-    linear-gradient(135deg, rgb(19 34 27 / 94%), rgb(14 16 22 / 96%) 58%, rgb(24 16 32 / 94%));
+    radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 95%), transparent 52%),
+    linear-gradient(145deg, #fffaf0, #f8f2ff 58%, #e8fbff);
   box-shadow:
-    0 28px 90px rgb(0 0 0 / 62%),
-    0 0 42px rgb(59 176 117 / 9%),
-    inset 0 1px rgb(255 255 255 / 5%);
+    0 28px 75px rgb(75 83 137 / 22%),
+    0 8px 0 rgb(136 98 184 / 16%),
+    inset 0 2px 0 #fff;
 }
 
 .game-shell::before {
@@ -62,11 +62,12 @@ body::before {
   inset: 0;
   content: "";
   pointer-events: none;
-  opacity: 0.15;
+  opacity: 0.24;
   background:
-    linear-gradient(28deg, transparent 48.8%, #77d9a1 49.2%, #77d9a1 49.5%, transparent 49.9%) 0 0 / 170px 125px,
-    linear-gradient(148deg, transparent 48.8%, #a879d6 49.2%, #a879d6 49.5%, transparent 49.9%) 40px 30px / 190px 150px,
-    radial-gradient(circle at 50% 50%, #b4ffd0 0 2px, transparent 3px) 0 0 / 86px 78px;
+    radial-gradient(circle at 8% 11%, #ffb8db 0 5px, transparent 6px),
+    radial-gradient(circle at 91% 19%, #a4e8d1 0 6px, transparent 7px),
+    radial-gradient(circle at 94% 84%, #ffd873 0 5px, transparent 6px),
+    radial-gradient(circle at 5% 76%, #a6d9ff 0 5px, transparent 6px);
 }
 
 .game-header,
@@ -78,109 +79,147 @@ body::before {
 
 h1 {
   margin: 0;
-  color: #effff5;
-  font-size: clamp(1.55rem, 4vw, 2.65rem);
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  line-height: 1.2;
+  color: #62428f;
+  font-size: clamp(1.7rem, 4vw, 3rem);
+  font-weight: 900;
+  letter-spacing: 0.025em;
+  line-height: 1.15;
   text-shadow:
-    0 0 8px rgb(133 255 184 / 65%),
-    0 0 26px rgb(82 242 151 / 32%),
-    0 0 44px rgb(161 104 235 / 20%);
-  animation: title-glow 5s ease-in-out infinite;
+    0 2px 0 #fff,
+    0 5px 0 #e7c9f3,
+    0 8px 18px rgb(92 66 137 / 18%);
 }
 
 .game-subtitle {
-  margin: 10px 0 26px;
-  color: #b6d7c3;
-  font-size: clamp(0.9rem, 1.8vw, 1.08rem);
-  letter-spacing: 0.16em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 27px;
+  padding: 8px 17px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #fff0a8, #ffe0aa);
+  color: #8a5d43;
+  font-size: clamp(0.82rem, 1.8vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  box-shadow: 0 4px 0 #f3ca79, 0 8px 18px rgb(133 94 58 / 12%);
+}
+
+.game-subtitle::before,
+.game-subtitle::after {
+  content: "✦";
+  color: #ee8dbd;
 }
 
 .game-container {
-  padding: clamp(12px, 2vw, 20px);
-  border: 1px solid rgb(112 173 135 / 20%);
-  border-radius: 16px;
-  background: rgb(5 10 9 / 48%);
+  padding: clamp(12px, 2vw, 22px);
+  border: 2px solid #e6c5ed;
+  border-radius: 27px;
+  background: linear-gradient(145deg, rgb(255 255 255 / 92%), rgb(245 255 249 / 92%));
   box-shadow:
-    inset 0 0 36px rgb(53 117 78 / 8%),
-    0 12px 35px rgb(0 0 0 / 28%);
+    inset 0 0 0 5px rgb(255 255 255 / 75%),
+    0 12px 30px rgb(103 84 150 / 12%);
 }
 
 .game-hud dl {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 14px;
+  gap: 12px;
+  margin: 0 0 16px;
 }
 
 .hud-item {
   min-width: 0;
-  padding: 10px 8px;
-  border: 1px solid rgb(109 167 130 / 24%);
-  border-radius: 9px;
-  background: linear-gradient(145deg, rgb(24 43 33 / 90%), rgb(17 22 22 / 92%));
-  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  padding: 12px 8px;
+  border: 2px solid #fff;
+  border-radius: 17px;
+  box-shadow: 0 5px 0 rgb(83 69 117 / 12%), 0 9px 16px rgb(83 69 117 / 9%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.hud-item:hover {
+  transform: translateY(-3px) rotate(-1deg);
+  box-shadow: 0 8px 0 rgb(83 69 117 / 10%), 0 12px 20px rgb(83 69 117 / 12%);
+}
+
+.hud-item:nth-child(1) {
+  background: linear-gradient(145deg, #ddf7ce, #c7f0dc);
+}
+
+.hud-item:nth-child(2) {
+  background: linear-gradient(145deg, #fff1ae, #ffe5b8);
+}
+
+.hud-item:nth-child(3) {
+  background: linear-gradient(145deg, #ffdced, #f4dafa);
+}
+
+.hud-item:nth-child(4) {
+  background: linear-gradient(145deg, #d7f4ff, #d9e7ff);
 }
 
 .hud-item dt {
   margin-bottom: 5px;
-  color: #9eb9a7;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  color: #61577c;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.hud-item dt span {
+  margin-right: 3px;
+  font-size: 0.9rem;
 }
 
 .hud-item dd {
   margin: 0;
-  color: #d7ffe4;
-  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: #44376f;
+  font-size: clamp(1.1rem, 2.2vw, 1.45rem);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  text-shadow: 0 0 12px rgb(99 255 157 / 24%);
+  font-weight: 900;
+  text-shadow: 0 2px 0 rgb(255 255 255 / 85%);
 }
 
 .game-screen {
   position: relative;
   padding: 8px;
-  border: 1px solid rgb(111 211 153 / 58%);
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgb(94 205 136 / 15%), transparent 58%),
-    linear-gradient(135deg, #16231c, #15121c);
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 23px;
+  background: linear-gradient(140deg, #6fd4dc, #a5e8b3 58%, #b8a8ed);
   box-shadow:
-    0 0 10px rgb(85 255 153 / 18%),
-    0 0 35px rgb(76 211 128 / 12%),
-    inset 0 0 18px rgb(0 0 0 / 72%);
+    0 7px 0 #82b9c9,
+    0 15px 28px rgb(66 99 135 / 20%),
+    inset 0 0 0 2px rgb(92 76 147 / 30%);
 }
 
 .game-screen::before,
 .game-screen::after {
   position: absolute;
   z-index: 2;
-  bottom: 12px;
-  width: 66px;
-  height: 74px;
+  top: 13px;
+  width: 18px;
+  height: 18px;
   content: "";
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 42% 28% at 50% 27%, #d7a8ff 0 13%, #a86ce0 35%, #633b87 67%, transparent 72%),
-    radial-gradient(circle at 38% 23%, #f5e1ff 0 2px, transparent 3px),
-    linear-gradient(90deg, transparent 44%, #c2b2dc 45% 55%, transparent 56%) 0 37px / 100% 37px no-repeat;
-  filter: drop-shadow(0 0 8px rgb(195 118 255 / 75%));
-  animation: mushroom-glow 4.5s ease-in-out infinite alternate;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #ffe477;
+  box-shadow: 0 0 14px #fff3a7;
+  animation: twinkle 2.5s ease-in-out infinite alternate;
 }
 
 .game-screen::before {
-  left: -28px;
+  left: 17px;
 }
 
 .game-screen::after {
-  right: -28px;
-  transform: scale(0.78);
-  animation-delay: -2s;
+  right: 17px;
+  background: #ff9acb;
+  animation-delay: -1.2s;
 }
 
 #gameCanvas {
@@ -190,13 +229,10 @@ h1 {
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 3;
-  border: 1px solid rgb(132 205 155 / 28%);
-  border-radius: 7px;
-  background:
-    radial-gradient(ellipse at 50% 35%, #19271f, #101812 70%, #0a100d);
-  box-shadow:
-    inset 0 0 40px rgb(0 0 0 / 35%),
-    0 0 18px rgb(0 0 0 / 45%);
+  border: 2px solid rgb(255 255 255 / 82%);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #69c5df, #a9edc3 65%, #4ca874);
+  box-shadow: inset 0 0 28px rgb(67 73 135 / 16%);
   touch-action: none;
 }
 
@@ -204,91 +240,103 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  margin: 18px 0;
+  gap: 14px;
+  margin: 21px 0;
 }
 
 .game-controls button {
-  min-width: 128px;
-  padding: 11px 20px;
-  border: 1px solid rgb(129 226 161 / 48%);
-  border-radius: 8px;
-  background: linear-gradient(180deg, #254a34, #193323);
-  color: #eaffef;
+  min-width: 142px;
+  padding: 12px 22px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
   font: inherit;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 900;
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 2px rgb(42 47 93 / 24%);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 30%), inset 0 1px rgb(255 255 255 / 8%);
-  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  box-shadow: 0 5px 0 rgb(72 68 111 / 28%), 0 10px 18px rgb(72 68 111 / 14%);
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
 }
 
 .game-controls button:hover {
-  transform: translateY(-2px);
-  border-color: #9dffb7;
-  background: linear-gradient(180deg, #326444, #20452f);
-  box-shadow: 0 0 18px rgb(100 255 148 / 20%), 0 6px 16px rgb(0 0 0 / 32%);
+  transform: translateY(-3px);
+  filter: brightness(1.08) saturate(1.08);
+  box-shadow: 0 8px 0 rgb(72 68 111 / 22%), 0 14px 22px rgb(72 68 111 / 18%);
+}
+
+.game-controls button:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgb(72 68 111 / 28%), 0 5px 10px rgb(72 68 111 / 12%);
 }
 
 .game-controls button:focus-visible {
-  outline: 2px solid #d5a5ff;
-  outline-offset: 3px;
+  outline: 3px solid #4d94cf;
+  outline-offset: 4px;
+}
+
+#startGameButton {
+  background: linear-gradient(180deg, #68d987, #36b978);
 }
 
 #pauseButton {
-  border-color: rgb(189 147 231 / 48%);
-  background: linear-gradient(180deg, #44305d, #2a1e3c);
+  background: linear-gradient(180deg, #ae8bea, #8665ce);
 }
 
-#pauseButton:hover {
-  border-color: #d5a5ff;
-  background: linear-gradient(180deg, #5b3e78, #392650);
+#restartButton {
+  background: linear-gradient(180deg, #ff9dc2, #ed6f9e);
 }
 
 .instructions {
-  max-width: 680px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 14px 18px;
-  border-left: 2px solid #7fcb98;
-  border-radius: 0 8px 8px 0;
-  background: linear-gradient(90deg, rgb(55 98 68 / 16%), transparent);
+  padding: 15px 19px;
+  border: 2px solid #e5c4ed;
+  border-left: 7px solid #a87ddb;
+  border-radius: 17px;
+  background: linear-gradient(110deg, #f5eaff, #fff4f8 70%, #f1fbff);
   text-align: left;
+  box-shadow: 0 5px 0 rgb(103 84 150 / 9%);
 }
 
 .instructions h2 {
   margin: 0 0 5px;
-  color: #c9f4d5;
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
+  color: #7550a2;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .instructions p {
   margin: 0;
-  color: #b7c8bd;
+  color: #5d5676;
   font-size: 0.9rem;
   line-height: 1.55;
 }
 
 .instructions .control-instructions {
   margin-top: 8px;
-  color: #d3e6d9;
+  color: #51466f;
   font-size: 0.82rem;
 }
 
 .instructions kbd {
-  padding: 1px 5px;
-  border: 1px solid rgb(158 196 170 / 38%);
-  border-radius: 4px;
-  background: rgb(5 10 9 / 48%);
-  color: #effff5;
+  padding: 2px 6px;
+  border: 1px solid #d5bee5;
+  border-radius: 6px;
+  background: #fff;
+  color: #704e9d;
   font: inherit;
+  font-weight: 900;
+  box-shadow: 0 2px 0 #e3d5ee;
 }
 
 .game-footer {
-  padding-top: 16px;
-  color: #849a8b;
+  padding-top: 18px;
+  color: #81799a;
   font-size: 0.75rem;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -297,70 +345,89 @@ h1 {
   margin: 0;
 }
 
-@keyframes spores-drift {
+@keyframes firefly-drift {
   from {
     transform: translate3d(0, 0, 0);
   }
 
   to {
-    transform: translate3d(12px, -18px, 0);
+    transform: translate3d(12px, -15px, 0);
   }
 }
 
-@keyframes title-glow {
-  50% {
-    text-shadow:
-      0 0 12px rgb(133 255 184 / 78%),
-      0 0 32px rgb(82 242 151 / 42%),
-      0 0 54px rgb(161 104 235 / 28%);
-  }
-}
-
-@keyframes mushroom-glow {
+@keyframes twinkle {
   from {
-    filter: drop-shadow(0 0 5px rgb(195 118 255 / 55%));
+    transform: scale(0.8);
+    opacity: 0.72;
   }
 
   to {
-    filter: drop-shadow(0 0 12px rgb(195 118 255 / 90%));
+    transform: scale(1.12);
+    opacity: 1;
   }
 }
 
 @media (max-width: 640px) {
   body {
     place-items: start center;
-    padding: 14px;
+    padding: 12px;
   }
 
   .game-shell {
     padding: 20px 14px;
-    border-radius: 16px;
+    border-radius: 25px;
   }
 
   .game-hud dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .hud-item {
+    padding: 10px 6px;
+    border-radius: 14px;
+  }
+
+  .game-container {
+    padding: 10px;
+    border-radius: 20px;
   }
 
   .game-screen {
     padding: 5px;
+    border-radius: 17px;
   }
 
-  .game-screen::before {
-    left: -18px;
-    transform: scale(0.7);
-    transform-origin: bottom left;
+  #gameCanvas {
+    border-radius: 12px;
   }
 
-  .game-screen::after {
-    right: -18px;
-    transform: scale(0.58);
-    transform-origin: bottom right;
+  .game-controls {
+    gap: 10px;
   }
 
   .game-controls button {
     min-width: 0;
     flex: 1 1 110px;
-    padding: 10px 12px;
+    padding: 11px 12px;
+  }
+
+  .instructions {
+    padding: 13px 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .game-shell {
+    padding: 18px 10px;
+  }
+
+  h1 {
+    font-size: 1.55rem;
+  }
+
+  .instructions p {
+    font-size: 0.82rem;
   }
 }
 
