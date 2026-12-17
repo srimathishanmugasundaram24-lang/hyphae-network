@@ -69,7 +69,41 @@ const SUNLIGHT_OBSTACLES = [
   { x: 784, y: 518, radius: 18 },
   { x: 819, y: 526, radius: 12 },
   { x: 832, y: 500, radius: 27 },
-  { x: 909, y: 476, radius: 40, dangerous: true }
+  { x: 909, y: 476, radius: 40, dangerous: true },
+  { x: 342, y: 286, radius: 35, rx: 35, ry: 22, type: "rock" },
+  { x: 408, y: 211, radius: 24, rx: 24, ry: 25, type: "mushroom" },
+  {
+    x: 369,
+    y: 159,
+    radius: 21,
+    rx: 21,
+    ry: 23,
+    type: "sporeTrap",
+    dangerous: true,
+    damageAmount: 8
+  },
+  { x: 598, y: 252, radius: 38, rx: 38, ry: 24, type: "rock" },
+  { x: 744, y: 233, radius: 25, rx: 25, ry: 27, type: "mushroom" },
+  {
+    x: 779,
+    y: 302,
+    radius: 22,
+    rx: 22,
+    ry: 24,
+    type: "sporeTrap",
+    dangerous: true,
+    damageAmount: 8
+  },
+  {
+    x: 562,
+    y: 166,
+    radius: 19,
+    rx: 19,
+    ry: 21,
+    type: "sporeTrap",
+    dangerous: true,
+    damageAmount: 8
+  }
 ];
 const SUNLIGHT_ENERGY_DRAIN_RATE = 0.35;
 const SUNLIGHT_ENERGY_RESTORE_RATE = 7;
@@ -92,6 +126,7 @@ const gameState = {
   sunlightTargetLit: false,
   sunlightEnergyElapsed: 0,
   obstacleWarningTimer: 0,
+  obstacleWarningMessage: "",
   fps: 0,
   fpsFrames: 0,
   fpsWindowStart: null,
@@ -167,6 +202,7 @@ function initializeNewGame() {
     obstacle.impactStrength = 0;
     obstacle.isHit = false;
     obstacle.wasHit = false;
+    obstacle.warningStrength = 0;
     if (obstacle.movementAmplitude) {
       obstacle.y = obstacle.baseY;
     }
@@ -187,7 +223,8 @@ function initializeNewGame() {
     elapsedTime: 0,
     sunlightTargetLit: false,
     sunlightEnergyElapsed: 0,
-    obstacleWarningTimer: 0
+    obstacleWarningTimer: 0,
+    obstacleWarningMessage: ""
   });
 
   updateHUD();
@@ -590,6 +627,24 @@ function updateObstacleCollisionEffects(deltaTime) {
       ray.segments.some((segment) => segment.obstacleIndex === obstacleIndex)
     );
     obstacle.impactStrength = Math.max(0, obstacle.impactStrength - deltaTime * 2.5);
+    obstacle.warningStrength = 0;
+    if (obstacle.dangerous || obstacle.type === "sporeTrap") {
+      const { x: radiusX, y: radiusY } = getObstacleRadii(obstacle);
+      const warningDistance = Math.max(radiusX, radiusY) + 56;
+      sunbeamRays.forEach((ray) => {
+        ray.segments.forEach((segment) => {
+          const distance = getPointToSegmentDistance(
+            obstacle,
+            segment.start,
+            segment.end
+          );
+          obstacle.warningStrength = Math.max(
+            obstacle.warningStrength,
+            Math.max(0, 1 - distance / warningDistance)
+          );
+        });
+      });
+    }
 
     if (obstacle.isHit) {
       obstacle.impactStrength = Math.min(1, obstacle.impactStrength + deltaTime * 6);
@@ -601,10 +656,15 @@ function updateObstacleCollisionEffects(deltaTime) {
         !wasHit &&
         obstacle.damageCooldown === 0
       ) {
-        reduceEnergy(OBSTACLE_ENERGY_DAMAGE);
+        const damageAmount = obstacle.damageAmount || OBSTACLE_ENERGY_DAMAGE;
+        reduceEnergy(damageAmount);
         obstacle.damageCooldown = OBSTACLE_DAMAGE_COOLDOWN;
         obstacle.impactStrength = 1;
         gameState.obstacleWarningTimer = 1.5;
+        gameState.obstacleWarningMessage =
+          obstacle.type === "sporeTrap"
+            ? `SPORE TRAP! ENERGY -${damageAmount}`
+            : `DANGER! ENERGY -${damageAmount}`;
       }
     }
     obstacle.wasHit = canDamage && obstacle.isHit;
@@ -779,13 +839,65 @@ function findRayObstacleIntersection(origin, direction) {
   let nearestHit = null;
 
   SUNLIGHT_OBSTACLES.forEach((obstacle, index) => {
-    const distance = getRayCircleIntersection(origin, direction, obstacle);
+    const distance = obstacle.rx && obstacle.ry
+      ? getRayEllipseIntersection(origin, direction, obstacle)
+      : getRayCircleIntersection(origin, direction, obstacle);
     if (distance !== null && (!nearestHit || distance < nearestHit.distance)) {
       nearestHit = { distance, index };
     }
   });
 
   return nearestHit;
+}
+
+function getObstacleRadii(obstacle) {
+  return {
+    x: obstacle.rx || obstacle.radius,
+    y: obstacle.ry || obstacle.radius
+  };
+}
+
+function getRayEllipseIntersection(origin, direction, ellipse) {
+  const offsetX = (origin.x - ellipse.x) / ellipse.rx;
+  const offsetY = (origin.y - ellipse.y) / ellipse.ry;
+  const directionX = direction.x / ellipse.rx;
+  const directionY = direction.y / ellipse.ry;
+  const projection = offsetX * directionX + offsetY * directionY;
+  const constant = offsetX * offsetX + offsetY * offsetY - 1;
+  const discriminant = projection * projection -
+    (directionX * directionX + directionY * directionY) * constant;
+
+  if (constant <= 0) {
+    return 0;
+  }
+  if (discriminant < 0) {
+    return null;
+  }
+
+  const distance =
+    (-projection - Math.sqrt(discriminant)) /
+    (directionX * directionX + directionY * directionY);
+  return distance > 0.5 ? distance : null;
+}
+
+function getPointToSegmentDistance(point, start, end) {
+  const deltaX = end.x - start.x;
+  const deltaY = end.y - start.y;
+  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+  const progress = lengthSquared === 0
+    ? 0
+    : Math.max(
+        0,
+        Math.min(
+          1,
+          ((point.x - start.x) * deltaX + (point.y - start.y) * deltaY) /
+            lengthSquared
+        )
+      );
+  return Math.hypot(
+    point.x - (start.x + deltaX * progress),
+    point.y - (start.y + deltaY * progress)
+  );
 }
 
 function getRayCircleIntersection(origin, direction, circle) {
@@ -1310,7 +1422,7 @@ function drawSunbeams() {
       drawSunbeamSparkles(segment, rayIndex, segmentIndex);
       if (segment.hitType === "obstacle") {
         const obstacle = SUNLIGHT_OBSTACLES[segment.obstacleIndex];
-        drawSunbeamImpact(end, pulse, obstacle.dangerous);
+        drawSunbeamImpact(end, pulse, obstacle.dangerous, obstacle.type === "sporeTrap");
       } else if (segment.hitType === "reflector") {
         drawReflectorCollisionEffect(end, pulse);
       }
@@ -1355,20 +1467,27 @@ function drawSunbeamSparkles(segment, rayIndex, segmentIndex) {
   }
 }
 
-function drawSunbeamImpact(position, pulse, isDangerous) {
+function drawSunbeamImpact(position, pulse, isDangerous, isSporeTrap) {
+  const impactColor = isSporeTrap ? "#ce7bff" : isDangerous ? "#ff4f59" : "#ffdc74";
   context.save();
   context.beginPath();
   context.arc(position.x, position.y, 5 + pulse * 4, 0, Math.PI * 2);
-  context.fillStyle = isDangerous ? "rgba(255, 91, 87, 0.88)" : "rgba(255, 216, 111, 0.84)";
-  context.shadowColor = isDangerous ? "#ff4f59" : "#ffdc74";
+  context.fillStyle = isSporeTrap
+    ? "rgba(219, 139, 255, 0.92)"
+    : isDangerous
+      ? "rgba(255, 91, 87, 0.88)"
+      : "rgba(255, 216, 111, 0.84)";
+  context.shadowColor = impactColor;
   context.shadowBlur = isDangerous ? 24 : 18;
   context.fill();
 
   context.beginPath();
   context.arc(position.x, position.y, 9 + pulse * 8, 0, Math.PI * 2);
-  context.strokeStyle = isDangerous
-    ? `rgba(255, 113, 90, ${0.72 - pulse * 0.22})`
-    : `rgba(255, 243, 163, ${0.72 - pulse * 0.22})`;
+  context.strokeStyle = isSporeTrap
+    ? `rgba(224, 159, 255, ${0.8 - pulse * 0.22})`
+    : isDangerous
+      ? `rgba(255, 113, 90, ${0.72 - pulse * 0.22})`
+      : `rgba(255, 243, 163, ${0.72 - pulse * 0.22})`;
   context.lineWidth = 2;
   context.stroke();
 
@@ -1385,7 +1504,11 @@ function drawSunbeamImpact(position, pulse, isDangerous) {
       position.x + Math.cos(angle) * outerRadius,
       position.y + Math.sin(angle) * outerRadius
     );
-    context.strokeStyle = isDangerous ? "#ffad85" : "#fff3ad";
+    context.strokeStyle = isSporeTrap
+      ? spark % 2 === 0 ? "#f5d1ff" : "#a8f3ff"
+      : isDangerous
+        ? "#ffad85"
+        : "#fff3ad";
     context.lineWidth = 2;
     context.stroke();
   }
@@ -1411,10 +1534,22 @@ function drawReflectorCollisionEffect(position, pulse) {
 
 function drawSunlightHazards() {
   SUNLIGHT_OBSTACLES.forEach((obstacle) => {
-    if (!obstacle.displayAsCrystal) {
+    if (obstacle.displayAsCrystal) {
+      drawDangerousCrystal(obstacle);
       return;
     }
 
+    if (obstacle.type === "rock") {
+      drawObstacleRock(obstacle);
+    } else if (obstacle.type === "mushroom") {
+      drawObstacleMushroom(obstacle);
+    } else if (obstacle.type === "sporeTrap") {
+      drawSporeTrap(obstacle);
+    }
+  });
+}
+
+function drawDangerousCrystal(obstacle) {
     const pulse = (Math.sin(gameState.elapsedTime * 4) + 1) * 0.5;
     const glowRadius = 32 + obstacle.impactStrength * 20 + pulse * 4;
     const glow = context.createRadialGradient(
@@ -1479,7 +1614,177 @@ function drawSunlightHazards() {
     context.textBaseline = "middle";
     context.fillText("!", 14, -14);
     context.restore();
+}
+
+function drawObstacleRock(obstacle) {
+  const { x: radiusX, y: radiusY } = getObstacleRadii(obstacle);
+  context.save();
+  context.translate(obstacle.x, obstacle.y);
+  context.rotate(-0.16);
+  context.beginPath();
+  context.moveTo(-radiusX * 0.92, radiusY * 0.12);
+  context.lineTo(-radiusX * 0.72, -radiusY * 0.62);
+  context.lineTo(-radiusX * 0.18, -radiusY);
+  context.lineTo(radiusX * 0.56, -radiusY * 0.78);
+  context.lineTo(radiusX, -radiusY * 0.08);
+  context.lineTo(radiusX * 0.7, radiusY * 0.72);
+  context.lineTo(0, radiusY);
+  context.lineTo(-radiusX * 0.75, radiusY * 0.66);
+  context.closePath();
+  const stone = context.createLinearGradient(0, -radiusY, 0, radiusY);
+  stone.addColorStop(0, "#bdcce0");
+  stone.addColorStop(0.55, "#8298b6");
+  stone.addColorStop(1, "#526d8e");
+  context.fillStyle = stone;
+  context.strokeStyle = "#425675";
+  context.lineWidth = 3;
+  context.shadowColor = obstacle.isHit ? "#ffe794" : "#8cebd1";
+  context.shadowBlur = obstacle.isHit ? 18 : 7;
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-radiusX * 0.48, -radiusY * 0.48);
+  context.lineTo(-radiusX * 0.12, -radiusY * 0.76);
+  context.lineTo(radiusX * 0.2, -radiusY * 0.44);
+  context.strokeStyle = "rgba(255, 255, 255, 0.65)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.restore();
+}
+
+function drawObstacleMushroom(obstacle) {
+  const { x: radiusX, y: radiusY } = getObstacleRadii(obstacle);
+  context.save();
+  context.translate(obstacle.x, obstacle.y);
+  context.shadowColor = obstacle.isHit ? "#ffe794" : "#ff9ed6";
+  context.shadowBlur = obstacle.isHit ? 18 : 11;
+
+  context.beginPath();
+  context.moveTo(-radiusX * 0.3, -radiusY * 0.2);
+  context.lineTo(radiusX * 0.3, -radiusY * 0.2);
+  context.lineTo(radiusX * 0.22, radiusY * 0.83);
+  context.quadraticCurveTo(0, radiusY, -radiusX * 0.22, radiusY * 0.83);
+  context.closePath();
+  context.fillStyle = "#fff2ca";
+  context.strokeStyle = "#65466f";
+  context.lineWidth = 2.5;
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(-radiusX, -radiusY * 0.23);
+  context.quadraticCurveTo(-radiusX * 0.75, -radiusY, 0, -radiusY);
+  context.quadraticCurveTo(radiusX * 0.84, -radiusY, radiusX, -radiusY * 0.23);
+  context.quadraticCurveTo(radiusX * 0.48, radiusY * 0.06, 0, -radiusY * 0.08);
+  context.quadraticCurveTo(-radiusX * 0.5, radiusY * 0.06, -radiusX, -radiusY * 0.23);
+  context.closePath();
+  const cap = context.createLinearGradient(0, -radiusY, 0, 0);
+  cap.addColorStop(0, "#ffb8ed");
+  cap.addColorStop(1, "#d65eb8");
+  context.fillStyle = cap;
+  context.strokeStyle = "#65466f";
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.fillStyle = "#fff7e6";
+  [-0.48, -0.02, 0.46].forEach((spot) => {
+    context.beginPath();
+    context.arc(radiusX * spot, -radiusY * 0.5, Math.max(2, radiusX * 0.09), 0, Math.PI * 2);
+    context.fill();
   });
+  context.restore();
+}
+
+function drawSporeTrap(obstacle) {
+  const pulse = (Math.sin(gameState.elapsedTime * 4.5) + 1) * 0.5;
+  const { x: radiusX, y: radiusY } = getObstacleRadii(obstacle);
+  const glowRadius = radiusX + 16 + obstacle.impactStrength * 14 + obstacle.warningStrength * 8;
+  const glow = context.createRadialGradient(
+    obstacle.x,
+    obstacle.y,
+    2,
+    obstacle.x,
+    obstacle.y,
+    glowRadius
+  );
+  glow.addColorStop(0, `rgba(197, 106, 255, ${0.3 + obstacle.impactStrength * 0.42})`);
+  glow.addColorStop(1, "rgba(150, 73, 255, 0)");
+  context.fillStyle = glow;
+  context.fillRect(
+    obstacle.x - glowRadius,
+    obstacle.y - glowRadius,
+    glowRadius * 2,
+    glowRadius * 2
+  );
+
+  context.save();
+  context.translate(obstacle.x, obstacle.y);
+  context.rotate(Math.sin(gameState.elapsedTime * 1.2) * 0.08);
+  context.shadowColor = obstacle.isHit ? "#f4a8ff" : "#a64cff";
+  context.shadowBlur = 12 + pulse * 6 + obstacle.impactStrength * 18;
+  for (let petal = 0; petal < 6; petal += 1) {
+    context.save();
+    context.rotate((petal * Math.PI) / 3);
+    context.beginPath();
+    context.ellipse(0, -radiusY * 0.55, radiusX * 0.34, radiusY * 0.45, 0, 0, Math.PI * 2);
+    const spore = context.createLinearGradient(0, -radiusY, 0, 0);
+    spore.addColorStop(0, "#e8b2ff");
+    spore.addColorStop(1, "#873bd2");
+    context.fillStyle = spore;
+    context.strokeStyle = "#55227f";
+    context.lineWidth = 2;
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+  context.beginPath();
+  context.arc(0, 0, radiusX * 0.42, 0, Math.PI * 2);
+  context.fillStyle = obstacle.isHit ? "#fff0a8" : "#ffd5ff";
+  context.strokeStyle = "#632795";
+  context.lineWidth = 2;
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#56306e";
+  context.beginPath();
+  context.arc(-radiusX * 0.12, -radiusY * 0.03, 1.8, 0, Math.PI * 2);
+  context.arc(radiusX * 0.12, -radiusY * 0.03, 1.8, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  if (obstacle.isHit) {
+    for (let particle = 0; particle < 5; particle += 1) {
+      const angle = gameState.elapsedTime * 2.8 + (particle * Math.PI * 2) / 5;
+      const distance = radiusX + 8 + pulse * 5 + (particle % 2) * 4;
+      const x = obstacle.x + Math.cos(angle) * distance;
+      const y = obstacle.y + Math.sin(angle) * distance;
+      context.beginPath();
+      context.arc(x, y, 2 + (particle % 2), 0, Math.PI * 2);
+      context.fillStyle = particle % 2 === 0 ? "#f4c2ff" : "#a9f5ff";
+      context.shadowColor = context.fillStyle;
+      context.shadowBlur = 10;
+      context.fill();
+    }
+  }
+
+  if (obstacle.warningStrength > 0.12 && !obstacle.isHit) {
+    context.save();
+    context.globalAlpha = obstacle.warningStrength * (0.65 + pulse * 0.35);
+    context.fillStyle = "#ffcf74";
+    context.strokeStyle = "#713b9b";
+    context.lineWidth = 2;
+    context.shadowColor = "#ff8e72";
+    context.shadowBlur = 12;
+    context.beginPath();
+    context.arc(obstacle.x + radiusX * 0.9, obstacle.y - radiusY * 0.9, 8, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#583361";
+    context.font = "900 11px 'Trebuchet MS', Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("!", obstacle.x + radiusX * 0.9, obstacle.y - radiusY * 0.9);
+    context.restore();
+  }
 }
 
 function drawCollisionWarning() {
@@ -1502,7 +1807,7 @@ function drawCollisionWarning() {
   context.textBaseline = "middle";
   context.font = "900 13px 'Trebuchet MS', Arial, sans-serif";
   context.fillStyle = "#fff8df";
-  context.fillText(`DANGER! ENERGY -${OBSTACLE_ENERGY_DAMAGE}`, 836, 55);
+  context.fillText(gameState.obstacleWarningMessage, 836, 55);
   context.restore();
 }
 
