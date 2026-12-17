@@ -30,13 +30,21 @@ const REFLECTOR_VERTEX_Y = -4.5;
 const MIN_ROTATION_SPEED = 0;
 const MAX_ROTATION_SPEED = 2;
 const ROTATION_SPEED_STEP = 0.15;
+const MANUAL_ROTATION_STEP = 0.08;
 const SUNLIGHT_SOURCE = { x: 66, y: 310 };
 const SUNLIGHT_ANGLE = Math.atan2(
   365 + REFLECTOR_VERTEX_Y - SUNLIGHT_SOURCE.y,
   275 - SUNLIGHT_SOURCE.x
 );
 const SUNBEAM_ANGLE_OFFSETS = [-0.022, 0, 0.022];
-const SUNLIGHT_TARGET = { x: 500, y: 390, radius: 34 };
+const RECEIVER_CHARGE_DURATION = 1.6;
+const RECEIVER_SCORE_REWARD = 100;
+const RECEIVER_ENERGY_REWARD = 15;
+const solarReceivers = [
+  { x: 850, y: 270, radius: 22, color: "#68f0c2", charge: 0, isLit: false, activated: false },
+  { x: 500, y: 390, radius: 28, color: "#ffe16e", charge: 0, isLit: false, activated: false },
+  { x: 660, y: 340, radius: 20, color: "#ff91cb", charge: 0, isLit: false, activated: false }
+];
 const SUNLIGHT_OBSTACLES = [
   { x: 74, y: 472, radius: 37 },
   { x: 160, y: 502, radius: 25 },
@@ -130,6 +138,11 @@ function initializeGame() {
 function initializeNewGame() {
   reflectorDefaults.forEach((reflector, index) => {
     Object.assign(reflectors[index], reflector, { targetAngle: reflector.angle });
+  });
+  solarReceivers.forEach((receiver) => {
+    receiver.charge = 0;
+    receiver.isLit = false;
+    receiver.activated = false;
   });
   selectedReflectorIndex = 0;
   activePointerId = null;
@@ -387,9 +400,9 @@ function handleKeyboardInput(event) {
 
   const selectedReflector = reflectors[selectedReflectorIndex];
   if (event.code === "ArrowLeft") {
-    selectedReflector.targetAngle -= 0.16;
+    selectedReflector.targetAngle -= MANUAL_ROTATION_STEP;
   } else if (event.code === "ArrowRight") {
-    selectedReflector.targetAngle += 0.16;
+    selectedReflector.targetAngle += MANUAL_ROTATION_STEP;
   } else if (event.code === "ArrowUp") {
     selectedReflector.rotationSpeed = Math.min(
       MAX_ROTATION_SPEED,
@@ -505,6 +518,7 @@ function updateSunlight(deltaTime) {
     traceSunlightRay(angleOffset, index)
   );
   gameState.sunlightTargetLit = sunbeamRays[1].targetHit;
+  updateSolarReceivers(deltaTime);
 
   if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
     return;
@@ -524,6 +538,28 @@ function updateSunlight(deltaTime) {
   }
 }
 
+function updateSolarReceivers(deltaTime) {
+  solarReceivers.forEach((receiver, receiverIndex) => {
+    receiver.isLit = sunbeamRays.some((ray) => ray.receiverHitIndex === receiverIndex);
+    if (
+      !receiver.isLit ||
+      receiver.activated ||
+      !gameState.isPlaying ||
+      gameState.isPaused ||
+      gameState.isGameOver
+    ) {
+      return;
+    }
+
+    receiver.charge = Math.min(1, receiver.charge + deltaTime / RECEIVER_CHARGE_DURATION);
+    if (receiver.charge === 1) {
+      receiver.activated = true;
+      updateScore(RECEIVER_SCORE_REWARD);
+      restoreEnergy(RECEIVER_ENERGY_REWARD);
+    }
+  });
+}
+
 function traceSunlightRay(angleOffset, rayIndex) {
   const angle = SUNLIGHT_ANGLE + angleOffset;
   const direction = { x: Math.cos(angle), y: Math.sin(angle) };
@@ -532,17 +568,21 @@ function traceSunlightRay(angleOffset, rayIndex) {
     y: SUNLIGHT_SOURCE.y + (rayIndex - 1) * 3
   };
   let targetHit = false;
+  let receiverHitIndex = -1;
   const segments = [];
 
   for (let reflectionCount = 0; reflectionCount <= MAX_SUNLIGHT_REFLECTIONS; reflectionCount += 1) {
     let nearestDistance = getRayCanvasExitDistance(origin, direction);
     let hitType = "edge";
     let reflectorHit = null;
-    const targetDistance = getRayCircleIntersection(origin, direction, SUNLIGHT_TARGET);
+    let receiverHit = null;
 
-    if (targetDistance !== null && targetDistance < nearestDistance) {
-      nearestDistance = targetDistance;
-      hitType = "target";
+    if (reflectionCount > 0) {
+      receiverHit = findRayReceiverIntersection(origin, direction);
+    }
+    if (receiverHit && receiverHit.distance < nearestDistance) {
+      nearestDistance = receiverHit.distance;
+      hitType = "receiver";
     }
 
     const obstacleHit = findRayObstacleIntersection(origin, direction);
@@ -565,8 +605,10 @@ function traceSunlightRay(angleOffset, rayIndex) {
     };
     segments.push({ start: origin, end, hitType });
 
-    if (hitType === "target") {
-      targetHit = true;
+    if (hitType === "receiver" && receiverHit) {
+      receiverHitIndex = receiverHit.index;
+      targetHit = receiverHit.index === 1;
+      segments[segments.length - 1].receiverIndex = receiverHit.index;
       break;
     }
     if (hitType !== "reflector" || !reflectorHit) {
@@ -586,7 +628,20 @@ function traceSunlightRay(angleOffset, rayIndex) {
     };
   }
 
-  return { segments, targetHit };
+  return { segments, targetHit, receiverHitIndex };
+}
+
+function findRayReceiverIntersection(origin, direction) {
+  let nearestHit = null;
+
+  solarReceivers.forEach((receiver, index) => {
+    const distance = getRayCircleIntersection(origin, direction, receiver);
+    if (distance !== null && (!nearestHit || distance < nearestHit.distance)) {
+      nearestHit = { distance, index };
+    }
+  });
+
+  return nearestHit;
 }
 
 function findRayReflectorIntersection(origin, direction) {
@@ -714,7 +769,9 @@ function draw() {
   drawGlowingLight();
   drawSunbeams();
   drawReflectors();
+  drawSolarReceivers();
   drawGameTitle();
+  drawReceiverCompletion();
   drawFpsCounter();
   drawSelectedReflectorStatus();
   drawGameStatus();
@@ -1283,6 +1340,155 @@ function drawSunlightSource() {
   context.shadowBlur = 12;
   context.fill();
   context.stroke();
+  context.restore();
+}
+
+function drawSolarReceivers() {
+  solarReceivers.forEach((receiver, index) => {
+    const pulse = (Math.sin(gameState.elapsedTime * 4 + index) + 1) * 0.5;
+    const glowRadius = receiver.radius + (receiver.activated ? 26 : receiver.isLit ? 18 : 10);
+    const glow = context.createRadialGradient(
+      receiver.x,
+      receiver.y,
+      2,
+      receiver.x,
+      receiver.y,
+      glowRadius
+    );
+    glow.addColorStop(0, receiver.activated ? `${receiver.color}bb` : `${receiver.color}66`);
+    glow.addColorStop(1, `${receiver.color}00`);
+    context.fillStyle = glow;
+    context.fillRect(
+      receiver.x - glowRadius,
+      receiver.y - glowRadius,
+      glowRadius * 2,
+      glowRadius * 2
+    );
+
+    context.save();
+    context.translate(receiver.x, receiver.y);
+    context.lineWidth = 3;
+    context.strokeStyle = "#584276";
+    context.fillStyle = "#e9ab49";
+    context.beginPath();
+    context.ellipse(0, 17, 18, 7, 0, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.beginPath();
+    context.moveTo(-12, 14);
+    context.lineTo(-8, 7);
+    context.lineTo(8, 7);
+    context.lineTo(12, 14);
+    context.closePath();
+    context.fillStyle = "#ffd76b";
+    context.fill();
+    context.stroke();
+
+    context.beginPath();
+    context.arc(0, 0, 14 + (receiver.isLit ? pulse * 1.5 : 0), 0, Math.PI * 2);
+    context.fillStyle = "#705286";
+    context.fill();
+    context.strokeStyle = "#fff0a0";
+    context.lineWidth = 3;
+    context.stroke();
+
+    const orb = context.createRadialGradient(-4, -5, 1, 0, 0, 12);
+    orb.addColorStop(0, "#ffffff");
+    orb.addColorStop(0.42, receiver.color);
+    orb.addColorStop(1, receiver.activated ? "#f47fbf" : "#df9a37");
+    context.beginPath();
+    context.moveTo(0, -9);
+    context.lineTo(7, 0);
+    context.lineTo(0, 9);
+    context.lineTo(-7, 0);
+    context.closePath();
+    context.fillStyle = orb;
+    context.shadowColor = receiver.color;
+    context.shadowBlur = receiver.activated ? 24 : receiver.isLit ? 16 : 8;
+    context.fill();
+    context.strokeStyle = "#fff8d5";
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.shadowBlur = 0;
+
+    context.beginPath();
+    context.arc(0, 0, receiver.radius + 5, -Math.PI / 2, Math.PI * 1.5);
+    context.strokeStyle = "rgba(70, 56, 103, 0.68)";
+    context.lineWidth = 4;
+    context.stroke();
+    if (receiver.charge > 0) {
+      context.beginPath();
+      context.arc(
+        0,
+        0,
+        receiver.radius + 5,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * receiver.charge
+      );
+      context.strokeStyle = receiver.activated ? "#79ffe0" : "#fff3a1";
+      context.lineWidth = 4;
+      context.shadowColor = receiver.color;
+      context.shadowBlur = receiver.isLit || receiver.activated ? 12 : 4;
+      context.stroke();
+      context.shadowBlur = 0;
+    }
+
+    if (receiver.activated) {
+      for (let sparkle = 0; sparkle < 3; sparkle += 1) {
+        const sparkleAngle = gameState.elapsedTime * 1.5 + sparkle * (Math.PI * 2 / 3);
+        const sparkleX = Math.cos(sparkleAngle) * (receiver.radius + 12);
+        const sparkleY = Math.sin(sparkleAngle) * (receiver.radius + 12);
+        context.beginPath();
+        context.arc(sparkleX, sparkleY, 2 + pulse, 0, Math.PI * 2);
+        context.fillStyle = sparkle % 2 === 0 ? "#fff6a6" : "#83ffe5";
+        context.fill();
+      }
+    }
+    context.restore();
+
+    const percentage = Math.round(receiver.charge * 100);
+    let progress = `R${index + 1} ${percentage}%`;
+    if (receiver.activated) {
+      progress = `R${index + 1} ACTIVE`;
+    } else if (receiver.isLit) {
+      progress = `R${index + 1} CHARGING ${percentage}%`;
+    }
+    const labelWidth = progress.length * 6.5 + 14;
+    context.save();
+    context.font = "900 10px 'Trebuchet MS', Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "rgba(57, 48, 96, 0.88)";
+    drawRoundedRect(receiver.x - labelWidth / 2, receiver.y + receiver.radius + 12, labelWidth, 17, 8);
+    context.fill();
+    context.fillStyle = receiver.activated ? "#aaffed" : "#fff8dd";
+    context.fillText(progress, receiver.x, receiver.y + receiver.radius + 20.5);
+    context.restore();
+  });
+}
+
+function drawReceiverCompletion() {
+  if (!solarReceivers.every((receiver) => receiver.activated)) {
+    return;
+  }
+
+  context.save();
+  drawRoundedRect(320, 91, 360, 48, 18);
+  const banner = context.createLinearGradient(320, 91, 680, 139);
+  banner.addColorStop(0, "rgba(94, 195, 159, 0.96)");
+  banner.addColorStop(1, "rgba(142, 106, 203, 0.96)");
+  context.fillStyle = banner;
+  context.fill();
+  context.strokeStyle = "#fff0a0";
+  context.lineWidth = 3;
+  context.stroke();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = "900 18px 'Trebuchet MS', Arial, sans-serif";
+  context.fillStyle = "#fff8d8";
+  context.shadowColor = "#69508f";
+  context.shadowBlur = 7;
+  context.fillText("ALL RECEIVERS ACTIVATED!", GAME_WIDTH / 2, 115);
   context.restore();
 }
 
