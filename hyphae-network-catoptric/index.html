@@ -82,6 +82,7 @@
 
       <nav class="game-controls" aria-label="Game controls">
         <button id="startGameButton" type="button">Start Game</button>
+        <button id="howToPlayButton" type="button" aria-haspopup="dialog" aria-controls="tutorialOverlay">How to Play</button>
         <button id="pauseButton" type="button">Pause</button>
         <button id="restartButton" type="button">Restart</button>
         <button id="levelSelectButton" type="button">Level Select</button>
@@ -164,6 +165,153 @@
       </div>
       <button class="achievement-popup-dismiss" id="achievementPopupDismiss" type="button" aria-label="Dismiss achievement notice">×</button>
     </aside>
+
+    <div class="game-overlay tutorial-overlay" id="tutorialOverlay" hidden>
+      <section class="level-dialog tutorial-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+        <header class="tutorial-heading">
+          <span class="tutorial-heading-icon" aria-hidden="true">🍄</span>
+          <div>
+            <p class="tutorial-kicker">Hyphae Field Guide</p>
+            <h2 id="tutorialTitle">How to Play</h2>
+          </div>
+          <p class="tutorial-step-counter" id="tutorialStepCounter">Step 1 of 5</p>
+        </header>
+        <div
+          class="tutorial-progress"
+          id="tutorialProgress"
+          role="progressbar"
+          aria-label="Tutorial progress"
+          aria-valuemin="1"
+          aria-valuemax="6"
+          aria-valuenow="1"
+        >
+          <span id="tutorialProgressBar"></span>
+        </div>
+
+        <div class="tutorial-lessons" id="tutorialLessons" aria-live="polite" aria-atomic="true">
+          <article class="tutorial-step" data-tutorial-step="0">
+            <div class="tutorial-illustration tutorial-scene-objective" aria-hidden="true">
+              <span class="tutorial-sun">☀</span>
+              <span class="tutorial-ray tutorial-ray-first"></span>
+              <span class="tutorial-mirror tutorial-mirror-objective">◇</span>
+              <span class="tutorial-ray tutorial-ray-second"></span>
+              <span class="tutorial-receiver tutorial-receiver-one">✦</span>
+              <span class="tutorial-receiver tutorial-receiver-two">✦</span>
+              <span class="tutorial-receiver tutorial-receiver-three">✦</span>
+              <span class="tutorial-scene-caption">Light the whole network!</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Your mission</p>
+              <h3>Bring the chamber to life</h3>
+              <p>Guide sunlight into all three solar receivers to complete the chamber, earn points, and open the next level.</p>
+              <div class="tutorial-control-callout">
+                <strong>Goal</strong>
+                <span>Charge all 3 receivers</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tutorial-step" data-tutorial-step="1" hidden>
+            <div class="tutorial-illustration tutorial-scene-position" aria-hidden="true">
+              <span class="tutorial-mushroom-decoration">🍄</span>
+              <span class="tutorial-mirror tutorial-mirror-position">◇</span>
+              <span class="tutorial-drag-trail"></span>
+              <span class="tutorial-pointer">☝</span>
+              <span class="tutorial-scene-caption">Tap, hold & move</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Step 2 · Place your mirror</p>
+              <h3>Select and position reflectors</h3>
+              <p>Click or tap a reflector to select it. Then drag it around the chamber to find a clear path for the sunlight.</p>
+              <div class="tutorial-control-callout">
+                <strong>Click / tap</strong>
+                <span>select a reflector, then drag to move it</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tutorial-step" data-tutorial-step="2" hidden>
+            <div class="tutorial-illustration tutorial-scene-rotate" aria-hidden="true">
+              <span class="tutorial-mirror tutorial-mirror-rotating">◇</span>
+              <span class="tutorial-rotate-arrow">↻</span>
+              <span class="tutorial-scene-caption">Turn the beam</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Step 3 · Aim the beam</p>
+              <h3>Rotate the selected reflector</h3>
+              <p>Use the arrow keys to turn the selected mirror. Up and down change its automatic rotation speed.</p>
+              <div class="tutorial-control-callout tutorial-key-callout">
+                <span><kbd>←</kbd> <kbd>→</kbd> Rotate</span>
+                <span><kbd>↑</kbd> <kbd>↓</kbd> Adjust spin</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tutorial-step" data-tutorial-step="3" hidden>
+            <div class="tutorial-illustration tutorial-scene-receiver" aria-hidden="true">
+              <span class="tutorial-sun">☀</span>
+              <span class="tutorial-ray tutorial-ray-sweep"></span>
+              <span class="tutorial-mirror tutorial-mirror-route">◇</span>
+              <span class="tutorial-receiver tutorial-receiver-target">✦</span>
+              <span class="tutorial-scene-caption">Beam meets receiver</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Step 4 · Follow the light</p>
+              <h3>Connect sunlight to a receiver</h3>
+              <p>Angle each reflector so the beam bounces toward a receiver. Keep it on a receiver until it glows, then guide the light to the others.</p>
+              <div class="tutorial-control-callout">
+                <strong>Look for the glow</strong>
+                <span>A lit receiver is charging</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tutorial-step" data-tutorial-step="4" hidden>
+            <div class="tutorial-illustration tutorial-scene-energy" aria-hidden="true">
+              <span class="tutorial-energy-label">ENERGY</span>
+              <span class="tutorial-energy-meter"><span></span></span>
+              <span class="tutorial-spore">🍄</span>
+              <span class="tutorial-spore-cloud">✹</span>
+              <span class="tutorial-scene-caption">Keep clear of spore traps</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Step 5 · Protect your glow</p>
+              <h3>Manage energy and avoid spores</h3>
+              <p>Energy slowly drains unless the central target is lit. Charging a receiver also gives an energy bonus. Spore traps damage your energy when a beam hits them, so steer around their spores.</p>
+              <div class="tutorial-control-callout">
+                <strong>Watch the energy meter</strong>
+                <span>Keep the center target lit and dodge spore traps</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tutorial-step tutorial-complete-step" data-tutorial-step="5" hidden>
+            <div class="tutorial-illustration tutorial-scene-complete" aria-hidden="true">
+              <span class="tutorial-complete-mushroom">🍄</span>
+              <span class="tutorial-complete-sparkle tutorial-sparkle-one">✦</span>
+              <span class="tutorial-complete-sparkle tutorial-sparkle-two">✧</span>
+              <span class="tutorial-complete-sparkle tutorial-sparkle-three">✦</span>
+              <span class="tutorial-scene-caption">You’re ready to glow!</span>
+            </div>
+            <div class="tutorial-copy">
+              <p class="tutorial-eyebrow">Field guide complete</p>
+              <h3>You’re ready to play!</h3>
+              <p>Place your reflectors, keep sunlight flowing, and light every receiver. You can open How to Play again any time from the game controls.</p>
+              <div class="tutorial-control-callout">
+                <strong>Good luck, little sprout!</strong>
+                <span>Your adventure is waiting</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <footer class="tutorial-navigation">
+          <button class="tutorial-nav-button tutorial-previous" id="tutorialPreviousButton" type="button">Previous</button>
+          <button class="tutorial-nav-button tutorial-skip" id="tutorialSkipButton" type="button">Skip</button>
+          <button class="tutorial-nav-button tutorial-next" id="tutorialNextButton" type="button">Next</button>
+        </footer>
+      </section>
+    </div>
 
     <div class="game-overlay state-screen-overlay" id="pauseOverlay" hidden>
       <section class="level-dialog state-screen-dialog pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">

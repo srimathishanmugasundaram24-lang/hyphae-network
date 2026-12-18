@@ -41,6 +41,16 @@ let settingsButton;
 let settingsOverlay;
 let settingsBackButton;
 let resetProgressButton;
+let howToPlayButton;
+let tutorialOverlay;
+let tutorialLessons;
+let tutorialProgress;
+let tutorialProgressBar;
+let tutorialStepCounter;
+let tutorialPreviousButton;
+let tutorialNextButton;
+let tutorialSkipButton;
+let tutorialSteps = [];
 let musicVolumeInput;
 let musicVolumeValue;
 let soundEffectsVolumeInput;
@@ -64,6 +74,7 @@ let achievementPopupDismiss;
 let resumeAfterLevelSelect = false;
 let resumeAfterMenuPanel = false;
 let menuPanelReturnOverlay = null;
+let tutorialCurrentStep = 0;
 let achievementPopupQueue = [];
 let achievementPopupTimer;
 
@@ -271,15 +282,19 @@ function openMenuPanel(panel) {
   pauseOverlay.hidden = true;
   levelSelectOverlay.hidden = true;
   levelCompleteOverlay.hidden = true;
+  tutorialOverlay.hidden = panel !== tutorialOverlay;
   settingsOverlay.hidden = panel !== settingsOverlay;
   achievementsOverlay.hidden = panel !== achievementsOverlay;
   if (panel === settingsOverlay) {
     settingsStatus.textContent = "";
     renderSettingsControls();
     settingsBackButton.focus();
-  } else {
+  } else if (panel === achievementsOverlay) {
     renderAchievements();
     achievementsBackButton.focus();
+  } else {
+    renderTutorialStep();
+    tutorialNextButton.focus();
   }
   panel.hidden = false;
   updateHUD();
@@ -321,6 +336,57 @@ function openAchievements() {
 
 function closeAchievements() {
   closeMenuPanel(achievementsOverlay, achievementsButton);
+}
+
+function openTutorial() {
+  tutorialCurrentStep = 0;
+  openMenuPanel(tutorialOverlay);
+}
+
+function renderTutorialStep() {
+  tutorialLessons.scrollTop = 0;
+  tutorialSteps.forEach((step, index) => {
+    step.hidden = index !== tutorialCurrentStep;
+  });
+
+  const isCompleteStep = tutorialCurrentStep === tutorialSteps.length - 1;
+  const progress = tutorialCurrentStep + 1;
+  tutorialStepCounter.textContent = isCompleteStep
+    ? "Field guide complete"
+    : `Step ${progress} of ${tutorialSteps.length - 1}`;
+  tutorialProgress.setAttribute("aria-valuemax", String(tutorialSteps.length));
+  tutorialProgress.setAttribute("aria-valuenow", String(progress));
+  tutorialProgressBar.style.width = `${(progress / tutorialSteps.length) * 100}%`;
+  tutorialPreviousButton.disabled = tutorialCurrentStep === 0;
+  tutorialNextButton.textContent = isCompleteStep ? "Start Playing" : "Next";
+  tutorialSkipButton.hidden = isCompleteStep;
+}
+
+function advanceTutorial() {
+  if (tutorialCurrentStep === tutorialSteps.length - 1) {
+    closeTutorial();
+    return;
+  }
+
+  tutorialCurrentStep += 1;
+  renderTutorialStep();
+}
+
+function goBackInTutorial() {
+  if (tutorialCurrentStep === 0) {
+    return;
+  }
+
+  tutorialCurrentStep -= 1;
+  renderTutorialStep();
+}
+
+function skipTutorial() {
+  closeTutorial();
+}
+
+function closeTutorial() {
+  closeMenuPanel(tutorialOverlay, howToPlayButton);
 }
 
 function resetGameProgress() {
@@ -1043,6 +1109,18 @@ function initializeGame() {
   settingsOverlay = document.getElementById("settingsOverlay");
   settingsBackButton = document.getElementById("settingsBackButton");
   resetProgressButton = document.getElementById("resetProgressButton");
+  howToPlayButton = document.getElementById("howToPlayButton");
+  tutorialOverlay = document.getElementById("tutorialOverlay");
+  tutorialLessons = document.getElementById("tutorialLessons");
+  tutorialProgress = document.getElementById("tutorialProgress");
+  tutorialProgressBar = document.getElementById("tutorialProgressBar");
+  tutorialStepCounter = document.getElementById("tutorialStepCounter");
+  tutorialPreviousButton = document.getElementById("tutorialPreviousButton");
+  tutorialNextButton = document.getElementById("tutorialNextButton");
+  tutorialSkipButton = document.getElementById("tutorialSkipButton");
+  tutorialSteps = tutorialOverlay
+    ? Array.from(tutorialOverlay.querySelectorAll(".tutorial-step"))
+    : [];
   musicVolumeInput = document.getElementById("musicVolumeInput");
   musicVolumeValue = document.getElementById("musicVolumeValue");
   soundEffectsVolumeInput = document.getElementById("soundEffectsVolumeInput");
@@ -1096,6 +1174,16 @@ function initializeGame() {
     !settingsOverlay ||
     !settingsBackButton ||
     !resetProgressButton ||
+    !howToPlayButton ||
+    !tutorialOverlay ||
+    !tutorialLessons ||
+    !tutorialProgress ||
+    !tutorialProgressBar ||
+    !tutorialStepCounter ||
+    !tutorialPreviousButton ||
+    !tutorialNextButton ||
+    !tutorialSkipButton ||
+    tutorialSteps.length !== 6 ||
     !musicVolumeInput ||
     !musicVolumeValue ||
     !soundEffectsVolumeInput ||
@@ -1143,6 +1231,10 @@ function initializeGame() {
   settingsButton.addEventListener("click", openSettings);
   settingsBackButton.addEventListener("click", closeSettings);
   resetProgressButton.addEventListener("click", resetGameProgress);
+  howToPlayButton.addEventListener("click", openTutorial);
+  tutorialPreviousButton.addEventListener("click", goBackInTutorial);
+  tutorialNextButton.addEventListener("click", advanceTutorial);
+  tutorialSkipButton.addEventListener("click", skipTutorial);
   musicVolumeInput.addEventListener("input", updateMusicVolumeSetting);
   soundEffectsVolumeInput.addEventListener("input", updateSoundEffectsVolumeSetting);
   brightnessInput.addEventListener("input", updateBrightnessSetting);
@@ -1687,6 +1779,13 @@ function handleKeyboardInput(event) {
   }
 
   if (gameOverOverlay && !gameOverOverlay.hidden) {
+    return;
+  }
+
+  if (tutorialOverlay && !tutorialOverlay.hidden) {
+    if (event.code === "Escape") {
+      skipTutorial();
+    }
     return;
   }
 

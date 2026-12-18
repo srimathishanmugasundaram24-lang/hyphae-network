@@ -17,6 +17,12 @@ into solar receivers to illuminate each chamber.
 Use the reflectors to guide sunlight into all three receivers before energy or
 time runs out. Completing a chamber unlocks the next level.
 
+## Interactive tutorial
+
+Choose **How to Play** from the game controls for a step-by-step guide to
+placing and rotating reflectors, charging receivers, and protecting your energy
+from spore traps. The guide can be skipped or reopened at any time.
+
 ## Audio
 
 The game generates its original background melody and sound effects with the
