@@ -14,12 +14,91 @@ let selectedReflectorIndex = 0;
 let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
 let sunbeamRays = [];
+let levelSelectOverlay;
+let levelCompleteOverlay;
+let levelGrid;
+let levelCompleteTitle;
+let levelCompleteMessage;
+let levelSelectButton;
+let closeLevelSelectButton;
+let nextLevelButton;
+let levelCompleteSelectButton;
+let resumeAfterLevelSelect = false;
 
 const reflectorDefaults = [
   { x: 275, y: 365, angle: -0.45, rotationSpeed: 0.35, material: "gold" },
   { x: 725, y: 365, angle: 0.45, rotationSpeed: 0.35, material: "silver" },
   { x: 500, y: 500, angle: -1.1, rotationSpeed: 0.35, material: "gold" }
 ];
+const LEVEL_CONFIGS = [
+  {
+    name: "Lumen Hollow",
+    timeLimit: 180,
+    receiverChargeDuration: 1.6,
+    reflectors: [
+      { x: 275, y: 365, angle: -0.45 },
+      { x: 725, y: 365, angle: 0.45 },
+      { x: 500, y: 500, angle: -1.1 }
+    ],
+    obstaclePositions: [
+      [342, 286], [408, 211], [369, 159], [598, 252], [744, 233], [779, 302], [562, 166]
+    ]
+  },
+  {
+    name: "Mushroom Maze",
+    timeLimit: 170,
+    receiverChargeDuration: 1.8,
+    reflectors: [
+      { x: 250, y: 340, angle: -0.6 },
+      { x: 745, y: 350, angle: 0.55 },
+      { x: 500, y: 488, angle: -1.05 }
+    ],
+    obstaclePositions: [
+      [330, 260], [430, 220], [380, 173], [615, 250], [760, 208], [800, 290], [570, 178]
+    ]
+  },
+  {
+    name: "Crystal Crossing",
+    timeLimit: 160,
+    receiverChargeDuration: 2,
+    reflectors: [
+      { x: 300, y: 345, angle: -0.25 },
+      { x: 705, y: 390, angle: 0.7 },
+      { x: 520, y: 470, angle: -1.4 }
+    ],
+    obstaclePositions: [
+      [360, 275], [445, 245], [400, 190], [610, 225], [735, 255], [790, 285], [565, 145]
+    ]
+  },
+  {
+    name: "Sporewild Depths",
+    timeLimit: 150,
+    receiverChargeDuration: 2.2,
+    reflectors: [
+      { x: 235, y: 385, angle: -0.85 },
+      { x: 760, y: 325, angle: 0.35 },
+      { x: 495, y: 495, angle: -1.3 }
+    ],
+    obstaclePositions: [
+      [320, 290], [430, 200], [365, 205], [625, 270], [770, 220], [825, 320], [590, 160]
+    ]
+  },
+  {
+    name: "Heart of the Network",
+    timeLimit: 140,
+    receiverChargeDuration: 2.4,
+    reflectors: [
+      { x: 320, y: 350, angle: -0.2 },
+      { x: 685, y: 370, angle: 0.85 },
+      { x: 510, y: 470, angle: -1.6 }
+    ],
+    obstaclePositions: [
+      [355, 260], [465, 205], [410, 165], [630, 245], [755, 250], [800, 280], [570, 190]
+    ]
+  }
+];
+const LEVEL_PROGRESS_STORAGE_KEY = "hyphaeNetworkCatoptric.maxUnlockedLevel";
+let maxUnlockedLevel = loadUnlockedLevel();
 const reflectors = reflectorDefaults.map((reflector) => ({
   ...reflector,
   targetAngle: reflector.angle
@@ -37,7 +116,6 @@ const SUNLIGHT_ANGLE = Math.atan2(
   275 - SUNLIGHT_SOURCE.x
 );
 const SUNBEAM_ANGLE_OFFSETS = [-0.022, 0, 0.022];
-const RECEIVER_CHARGE_DURATION = 1.6;
 const RECEIVER_SCORE_REWARD = 100;
 const RECEIVER_ENERGY_REWARD = 15;
 const solarReceivers = [
@@ -70,8 +148,8 @@ const SUNLIGHT_OBSTACLES = [
   { x: 819, y: 526, radius: 12 },
   { x: 832, y: 500, radius: 27 },
   { x: 909, y: 476, radius: 40, dangerous: true },
-  { x: 342, y: 286, radius: 35, rx: 35, ry: 22, type: "rock" },
-  { x: 408, y: 211, radius: 24, rx: 24, ry: 25, type: "mushroom" },
+  { x: 342, y: 286, radius: 35, rx: 35, ry: 22, type: "rock", layoutIndex: 0, minimumLevel: 1 },
+  { x: 408, y: 211, radius: 24, rx: 24, ry: 25, type: "mushroom", layoutIndex: 1, minimumLevel: 1 },
   {
     x: 369,
     y: 159,
@@ -79,11 +157,13 @@ const SUNLIGHT_OBSTACLES = [
     rx: 21,
     ry: 23,
     type: "sporeTrap",
+    layoutIndex: 2,
+    minimumLevel: 1,
     dangerous: true,
     damageAmount: 8
   },
-  { x: 598, y: 252, radius: 38, rx: 38, ry: 24, type: "rock" },
-  { x: 744, y: 233, radius: 25, rx: 25, ry: 27, type: "mushroom" },
+  { x: 598, y: 252, radius: 38, rx: 38, ry: 24, type: "rock", layoutIndex: 3, minimumLevel: 2 },
+  { x: 744, y: 233, radius: 25, rx: 25, ry: 27, type: "mushroom", layoutIndex: 4, minimumLevel: 2 },
   {
     x: 779,
     y: 302,
@@ -91,6 +171,8 @@ const SUNLIGHT_OBSTACLES = [
     rx: 22,
     ry: 24,
     type: "sporeTrap",
+    layoutIndex: 5,
+    minimumLevel: 3,
     dangerous: true,
     damageAmount: 8
   },
@@ -101,6 +183,8 @@ const SUNLIGHT_OBSTACLES = [
     rx: 19,
     ry: 21,
     type: "sporeTrap",
+    layoutIndex: 6,
+    minimumLevel: 4,
     dangerous: true,
     damageAmount: 8
   }
@@ -133,6 +217,26 @@ const gameState = {
   fpsWindowStart: null,
   endMessage: ""
 };
+
+function loadUnlockedLevel() {
+  try {
+    const savedLevel = Number(window.localStorage.getItem(LEVEL_PROGRESS_STORAGE_KEY));
+    if (Number.isInteger(savedLevel)) {
+      return Math.max(1, Math.min(LEVEL_CONFIGS.length, savedLevel));
+    }
+  } catch (error) {
+    console.warn("Could not load saved level progress from localStorage.", error);
+  }
+  return 1;
+}
+
+function saveUnlockedLevel() {
+  try {
+    window.localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, String(maxUnlockedLevel));
+  } catch (error) {
+    console.warn("Could not save level progress to localStorage.", error);
+  }
+}
 
 // Find the game elements, initialize state, and start the animation loop once.
 function initializeGame() {
@@ -167,12 +271,30 @@ function initializeGame() {
   startButton = document.getElementById("startGameButton");
   pauseButton = document.getElementById("pauseButton");
   restartButton = document.getElementById("restartButton");
+  levelSelectButton = document.getElementById("levelSelectButton");
+  levelSelectOverlay = document.getElementById("levelSelectOverlay");
+  levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  levelGrid = document.getElementById("levelGrid");
+  levelCompleteTitle = document.getElementById("levelCompleteTitle");
+  levelCompleteMessage = document.getElementById("levelCompleteMessage");
+  closeLevelSelectButton = document.getElementById("closeLevelSelectButton");
+  nextLevelButton = document.getElementById("nextLevelButton");
+  levelCompleteSelectButton = document.getElementById("levelCompleteSelectButton");
 
   if (
     Object.values(hudElements).some((element) => !element) ||
     !startButton ||
     !pauseButton ||
-    !restartButton
+    !restartButton ||
+    !levelSelectButton ||
+    !levelSelectOverlay ||
+    !levelCompleteOverlay ||
+    !levelGrid ||
+    !levelCompleteTitle ||
+    !levelCompleteMessage ||
+    !closeLevelSelectButton ||
+    !nextLevelButton ||
+    !levelCompleteSelectButton
   ) {
     console.error("One or more game HUD elements or control buttons were not found.");
     return;
@@ -185,41 +307,29 @@ function initializeGame() {
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", pauseGame);
   restartButton.addEventListener("click", restartGame);
+  levelSelectButton.addEventListener("click", openLevelSelect);
+  closeLevelSelectButton.addEventListener("click", closeLevelSelect);
+  nextLevelButton.addEventListener("click", advanceFromLevelComplete);
+  levelCompleteSelectButton.addEventListener("click", openLevelSelect);
   initializeInputHandlers();
+  renderLevelSelect();
   initializeNewGame();
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   requestAnimationFrame(gameLoop);
 }
 
-// Reset all run-specific values to their starting state.
-function initializeNewGame() {
-  reflectorDefaults.forEach((reflector, index) => {
-    Object.assign(reflectors[index], reflector, { targetAngle: reflector.angle });
-  });
-  solarReceivers.forEach((receiver) => {
-    receiver.charge = 0;
-    receiver.isLit = false;
-    receiver.activated = false;
-  });
-  SUNLIGHT_OBSTACLES.forEach((obstacle) => {
-    obstacle.damageCooldown = 0;
-    obstacle.impactStrength = 0;
-    obstacle.isHit = false;
-    obstacle.wasHit = false;
-    obstacle.warningStrength = 0;
-    if (obstacle.movementAmplitude) {
-      obstacle.y = obstacle.baseY;
-    }
-  });
-  selectedReflectorIndex = 0;
-  activePointerId = null;
+// Reset all run-specific values and start from the requested unlocked level.
+function initializeNewGame(levelNumber = 1) {
+  if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > LEVEL_CONFIGS.length) {
+    levelNumber = 1;
+  }
 
   Object.assign(gameState, {
-    currentLevel: 1,
+    currentLevel: levelNumber,
     score: 0,
     energy: 100,
-    timeRemaining: 180,
+    timeRemaining: LEVEL_CONFIGS[levelNumber - 1].timeLimit,
     isPlaying: false,
     isPaused: false,
     isGameOver: false,
@@ -232,20 +342,60 @@ function initializeNewGame() {
     obstacleWarningMessage: ""
   });
 
+  applyLevelLayout(levelNumber);
+  resumeAfterLevelSelect = false;
   if (hudElements) {
     hudElements.energyPanel.classList.remove("energy-gain", "energy-loss");
+  }
+  if (levelSelectOverlay) {
+    levelSelectOverlay.hidden = true;
+  }
+  if (levelCompleteOverlay) {
+    levelCompleteOverlay.hidden = true;
   }
   updateHUD();
 }
 
+function applyLevelLayout(levelNumber) {
+  const level = LEVEL_CONFIGS[levelNumber - 1];
+  reflectors.forEach((reflector, index) => {
+    const layout = level.reflectors[index];
+    Object.assign(reflector, reflectorDefaults[index], layout, { targetAngle: layout.angle });
+  });
+  solarReceivers.forEach((receiver) => {
+    receiver.charge = 0;
+    receiver.isLit = false;
+    receiver.activated = false;
+  });
+  SUNLIGHT_OBSTACLES.forEach((obstacle) => {
+    obstacle.active = !obstacle.minimumLevel || obstacle.minimumLevel <= levelNumber;
+    if (obstacle.layoutIndex !== undefined) {
+      const [x, y] = level.obstaclePositions[obstacle.layoutIndex];
+      obstacle.x = x;
+      obstacle.y = y;
+      if (obstacle.baseY !== undefined) {
+        obstacle.baseY = y;
+      }
+    } else if (obstacle.movementAmplitude) {
+      obstacle.y = obstacle.baseY;
+    }
+    obstacle.damageCooldown = 0;
+    obstacle.impactStrength = 0;
+    obstacle.isHit = false;
+    obstacle.wasHit = false;
+    obstacle.warningStrength = 0;
+  });
+  selectedReflectorIndex = 0;
+  activePointerId = null;
+  sunbeamRays = [];
+  gameState.elapsedTime = 0;
+  gameState.sunlightTargetLit = false;
+  gameState.sunlightEnergyElapsed = 0;
+}
+
 // Begin a new run or continue one that is currently paused.
 function startGame() {
-  if (gameState.isGameOver) {
-    return;
-  }
-
-  if (gameState.isLevelComplete) {
-    switchLevel();
+  if (gameState.isGameOver || gameState.isLevelComplete || !levelSelectOverlay.hidden) {
     return;
   }
 
@@ -260,7 +410,12 @@ function startGame() {
 
 // Pause active gameplay. Pressing the same button again resumes the game.
 function pauseGame() {
-  if (!gameState.isPlaying || gameState.isGameOver || gameState.isLevelComplete) {
+  if (
+    !gameState.isPlaying ||
+    gameState.isGameOver ||
+    gameState.isLevelComplete ||
+    (levelSelectOverlay && !levelSelectOverlay.hidden)
+  ) {
     return;
   }
 
@@ -353,20 +508,122 @@ function completeLevel() {
   gameState.isPlaying = false;
   gameState.isPaused = false;
   gameState.isLevelComplete = true;
+  maxUnlockedLevel = Math.max(
+    maxUnlockedLevel,
+    Math.min(LEVEL_CONFIGS.length, gameState.currentLevel + 1)
+  );
+  saveUnlockedLevel();
+  renderLevelSelect();
+  showLevelCompleteScreen();
   updateHUD();
 }
 
-// Advance to the next level and resume the run.
+// Load the next puzzle while keeping the score and energy earned so far.
 function switchLevel() {
   if (gameState.isGameOver) {
     return;
   }
 
-  gameState.currentLevel += 1;
+  const nextLevel = gameState.currentLevel + 1;
+  if (nextLevel > LEVEL_CONFIGS.length) {
+    openLevelSelect();
+    return;
+  }
+
+  gameState.currentLevel = nextLevel;
+  applyLevelLayout(nextLevel);
+  gameState.timeRemaining = LEVEL_CONFIGS[nextLevel - 1].timeLimit;
   gameState.isLevelComplete = false;
   gameState.isPaused = false;
   gameState.isPlaying = true;
+  levelCompleteOverlay.hidden = true;
+  levelSelectOverlay.hidden = true;
   updateHUD();
+}
+
+function renderLevelSelect() {
+  while (levelGrid.firstChild) {
+    levelGrid.removeChild(levelGrid.firstChild);
+  }
+
+  LEVEL_CONFIGS.forEach((level, index) => {
+    const levelNumber = index + 1;
+    const isUnlocked = levelNumber <= maxUnlockedLevel;
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = `level-option${isUnlocked ? " unlocked" : " locked"}`;
+    option.disabled = !isUnlocked;
+    option.setAttribute(
+      "aria-label",
+      `Level ${levelNumber}: ${level.name}, ${isUnlocked ? "unlocked" : "locked"}`
+    );
+
+    const number = document.createElement("span");
+    number.className = "level-option-number";
+    number.textContent = `LEVEL ${levelNumber}`;
+    const name = document.createElement("span");
+    name.className = "level-option-name";
+    name.textContent = level.name;
+    const status = document.createElement("span");
+    status.className = "level-option-status";
+    status.textContent = isUnlocked ? "UNLOCKED" : "LOCKED";
+    option.append(number, name, status);
+    if (isUnlocked) {
+      option.addEventListener("click", () => selectLevel(levelNumber));
+    }
+    levelGrid.appendChild(option);
+  });
+}
+
+function openLevelSelect() {
+  resumeAfterLevelSelect = gameState.isPlaying && !gameState.isPaused;
+  if (resumeAfterLevelSelect) {
+    gameState.isPaused = true;
+  }
+  levelCompleteOverlay.hidden = true;
+  renderLevelSelect();
+  levelSelectOverlay.hidden = false;
+  updateHUD();
+}
+
+function closeLevelSelect() {
+  levelSelectOverlay.hidden = true;
+  if (resumeAfterLevelSelect) {
+    gameState.isPaused = false;
+  }
+  resumeAfterLevelSelect = false;
+  if (gameState.isLevelComplete) {
+    levelCompleteOverlay.hidden = false;
+  }
+  updateHUD();
+}
+
+function selectLevel(levelNumber) {
+  if (levelNumber > maxUnlockedLevel || levelNumber < 1 || levelNumber > LEVEL_CONFIGS.length) {
+    return;
+  }
+  initializeNewGame(levelNumber);
+  startGame();
+}
+
+function showLevelCompleteScreen() {
+  const isFinalLevel = gameState.currentLevel === LEVEL_CONFIGS.length;
+  levelCompleteTitle.textContent = isFinalLevel
+    ? "ALL LEVELS COMPLETE!"
+    : `LEVEL ${gameState.currentLevel} COMPLETE!`;
+  levelCompleteMessage.textContent = isFinalLevel
+    ? "You illuminated every chamber in the Hyphae Network!"
+    : `${LEVEL_CONFIGS[gameState.currentLevel].name} is now unlocked.`;
+  nextLevelButton.textContent = isFinalLevel ? "Play Level 1 Again" : "Next Level";
+  levelCompleteOverlay.hidden = false;
+}
+
+function advanceFromLevelComplete() {
+  if (gameState.currentLevel === LEVEL_CONFIGS.length) {
+    selectLevel(1);
+    return;
+  }
+  switchLevel();
 }
 
 // Keep all HUD values and the pause button label in sync with gameState.
@@ -471,6 +728,13 @@ function initializeInputHandlers() {
 }
 
 function handleKeyboardInput(event) {
+  if (levelSelectOverlay && !levelSelectOverlay.hidden) {
+    if (event.code === "Escape") {
+      closeLevelSelect();
+    }
+    return;
+  }
+
   const target = event.target;
   if (
     target instanceof Element &&
@@ -651,7 +915,7 @@ function updateSunlight(deltaTime) {
 
 function updateSunlightObstacleMotion() {
   SUNLIGHT_OBSTACLES.forEach((obstacle) => {
-    if (obstacle.movementAmplitude) {
+    if (obstacle.active && obstacle.movementAmplitude) {
       obstacle.y =
         obstacle.baseY +
         Math.sin(gameState.elapsedTime * obstacle.movementRate + obstacle.movementPhase) *
@@ -665,6 +929,14 @@ function updateObstacleCollisionEffects(deltaTime) {
   const canDamage = gameState.isPlaying && !gameState.isPaused && !gameState.isGameOver;
 
   SUNLIGHT_OBSTACLES.forEach((obstacle, obstacleIndex) => {
+    if (!obstacle.active) {
+      obstacle.isHit = false;
+      obstacle.wasHit = false;
+      obstacle.impactStrength = 0;
+      obstacle.warningStrength = 0;
+      return;
+    }
+
     obstacle.damageCooldown = Math.max(0, obstacle.damageCooldown - deltaTime);
     const wasHit = obstacle.wasHit;
     obstacle.isHit = sunbeamRays.some((ray) =>
@@ -728,13 +1000,21 @@ function updateSolarReceivers(deltaTime) {
       return;
     }
 
-    receiver.charge = Math.min(1, receiver.charge + deltaTime / RECEIVER_CHARGE_DURATION);
+    receiver.charge = Math.min(
+      1,
+      receiver.charge +
+        deltaTime / LEVEL_CONFIGS[gameState.currentLevel - 1].receiverChargeDuration
+    );
     if (receiver.charge === 1) {
       receiver.activated = true;
       updateScore(RECEIVER_SCORE_REWARD);
       restoreEnergy(RECEIVER_ENERGY_REWARD);
     }
   });
+
+  if (gameState.isPlaying && solarReceivers.every((receiver) => receiver.activated)) {
+    completeLevel();
+  }
 }
 
 function traceSunlightRay(angleOffset, rayIndex) {
@@ -883,6 +1163,9 @@ function findRayObstacleIntersection(origin, direction) {
   let nearestHit = null;
 
   SUNLIGHT_OBSTACLES.forEach((obstacle, index) => {
+    if (!obstacle.active) {
+      return;
+    }
     const distance = obstacle.rx && obstacle.ry
       ? getRayEllipseIntersection(origin, direction, obstacle)
       : getRayCircleIntersection(origin, direction, obstacle);
@@ -1578,6 +1861,9 @@ function drawReflectorCollisionEffect(position, pulse) {
 
 function drawSunlightHazards() {
   SUNLIGHT_OBSTACLES.forEach((obstacle) => {
+    if (!obstacle.active) {
+      return;
+    }
     if (obstacle.displayAsCrystal) {
       drawDangerousCrystal(obstacle);
       return;
@@ -2132,6 +2418,10 @@ function drawFpsCounter() {
 
 // Show a clear message when the player is paused, finished, or not yet started.
 function drawGameStatus() {
+  if (gameState.isLevelComplete) {
+    return;
+  }
+
   let title = "";
   let message = "";
 

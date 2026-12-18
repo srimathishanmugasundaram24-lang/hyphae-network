@@ -292,6 +292,192 @@ h1 {
   animation-delay: -1.2s;
 }
 
+.game-overlay {
+  position: absolute;
+  z-index: 4;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 3vw, 28px);
+  overflow: auto;
+  border-radius: 17px;
+  background: rgb(47 50 103 / 62%);
+  backdrop-filter: blur(5px);
+}
+
+.game-overlay[hidden] {
+  display: none;
+}
+
+.level-dialog {
+  width: min(100%, 680px);
+  max-height: 100%;
+  padding: clamp(18px, 3vw, 30px);
+  overflow-y: auto;
+  border: 3px solid #fff;
+  border-radius: 25px;
+  background:
+    radial-gradient(circle at 8% 10%, rgb(255 255 255 / 62%) 0 3px, transparent 4px),
+    linear-gradient(145deg, #fff2b0, #ffd8ee 52%, #d8f6ff);
+  box-shadow: 0 10px 0 rgb(85 67 131 / 26%), 0 20px 46px rgb(27 37 81 / 32%);
+  text-align: center;
+}
+
+.level-dialog h2 {
+  margin: 0;
+  color: #65438f;
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-weight: 900;
+  text-shadow: 0 2px 0 #fff;
+}
+
+.level-dialog > p {
+  margin: 8px 0 17px;
+  color: #5d5676;
+  font-size: clamp(0.78rem, 1.7vw, 0.96rem);
+  font-weight: 700;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 17px;
+}
+
+.level-option {
+  display: flex;
+  min-width: 0;
+  min-height: 104px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 7px;
+  border: 2px solid #fff;
+  border-radius: 16px;
+  font: inherit;
+  box-shadow: 0 4px 0 rgb(83 69 117 / 19%);
+}
+
+.level-option.unlocked {
+  background: linear-gradient(155deg, #a5f0c5, #fff19c);
+  color: #49396e;
+  cursor: pointer;
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+}
+
+.level-option.unlocked:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.06);
+  box-shadow: 0 7px 0 rgb(83 69 117 / 15%), 0 0 14px rgb(255 237 128 / 70%);
+}
+
+.level-option.locked {
+  border-color: #e5dcf2;
+  background: linear-gradient(155deg, #d6d1e2, #c4c6d9);
+  color: #767087;
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+.level-option-number,
+.level-option-status {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.level-option-name {
+  font-size: clamp(0.7rem, 1.3vw, 0.84rem);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.level-option-status {
+  color: #52775b;
+}
+
+.level-option.locked .level-option-status {
+  color: #675f7c;
+}
+
+.level-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.overlay-primary-button,
+.overlay-secondary-button {
+  min-width: 145px;
+  padding: 11px 18px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgb(72 68 111 / 24%);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.overlay-primary-button {
+  background: linear-gradient(180deg, #64d88c, #31ac7d);
+}
+
+.overlay-secondary-button {
+  background: linear-gradient(180deg, #a986e2, #795bbb);
+}
+
+.overlay-primary-button:hover,
+.overlay-secondary-button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.overlay-primary-button:focus-visible,
+.overlay-secondary-button:focus-visible,
+.level-option:focus-visible {
+  outline: 3px solid #438eca;
+  outline-offset: 3px;
+}
+
+.level-complete-dialog {
+  width: min(100%, 560px);
+  padding-block: clamp(24px, 5vw, 48px);
+  background: linear-gradient(145deg, #fff2a1, #ffcae5 48%, #b8f5db);
+  animation: level-complete-pop 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.level-complete-dialog > p {
+  margin: 12px 0 22px;
+  color: #55486f;
+  font-size: clamp(0.9rem, 2vw, 1.1rem);
+}
+
+.level-complete-sparkle {
+  margin-bottom: 7px;
+  color: #e8943d;
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 12px #fff3a1;
+  animation: twinkle 900ms ease-in-out infinite alternate;
+}
+
+@keyframes level-complete-pop {
+  from {
+    transform: translateY(14px) scale(0.94);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
 #gameCanvas {
   position: relative;
   z-index: 1;
@@ -464,7 +650,9 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .energy-message[data-state="low"],
   .energy-hud-item.energy-gain,
-  .energy-hud-item.energy-loss {
+  .energy-hud-item.energy-loss,
+  .level-complete-dialog,
+  .level-complete-sparkle {
     animation: none;
   }
 
@@ -502,6 +690,26 @@ h1 {
   .game-screen {
     padding: 5px;
     border-radius: 17px;
+  }
+
+  .game-overlay {
+    inset: 5px;
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  .level-dialog {
+    padding: 16px 12px;
+    border-radius: 18px;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .level-option {
+    min-height: 76px;
   }
 
   #gameCanvas {

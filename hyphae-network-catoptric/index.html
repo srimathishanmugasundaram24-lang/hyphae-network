@@ -53,17 +53,43 @@
         <canvas id="gameCanvas" width="960" height="540" aria-label="Game area">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
+        <div class="game-overlay" id="levelSelectOverlay" hidden>
+          <section class="level-dialog" role="dialog" aria-modal="true" aria-labelledby="levelSelectTitle">
+            <h2 id="levelSelectTitle">Choose Your Level</h2>
+            <p>Complete each chamber to unlock the next part of the network.</p>
+            <div class="level-grid" id="levelGrid"></div>
+            <button class="overlay-secondary-button" id="closeLevelSelectButton" type="button">
+              Back to Game
+            </button>
+          </section>
+        </div>
+        <div class="game-overlay" id="levelCompleteOverlay" hidden>
+          <section class="level-dialog level-complete-dialog" role="dialog" aria-modal="true" aria-labelledby="levelCompleteTitle">
+            <div class="level-complete-sparkle" aria-hidden="true">✦ ✧ ✦</div>
+            <h2 id="levelCompleteTitle">LEVEL COMPLETE!</h2>
+            <p id="levelCompleteMessage"></p>
+            <div class="level-dialog-actions">
+              <button class="overlay-primary-button" id="nextLevelButton" type="button">
+                Next Level
+              </button>
+              <button class="overlay-secondary-button" id="levelCompleteSelectButton" type="button">
+                Level Select
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
 
       <nav class="game-controls" aria-label="Game controls">
         <button id="startGameButton" type="button">Start Game</button>
         <button id="pauseButton" type="button">Pause</button>
         <button id="restartButton" type="button">Restart</button>
+        <button id="levelSelectButton" type="button">Level Select</button>
       </nav>
 
       <aside class="instructions" aria-labelledby="instructionsHeading">
         <h2 id="instructionsHeading">Objective</h2>
-        <p>Redirect sunlight into the glowing receivers to charge them, score points, and restore energy.</p>
+        <p>Redirect sunlight into all three receivers to charge the chamber, score points, and unlock the next level.</p>
         <p class="control-instructions">
           Controls: <kbd>←</kbd>/<kbd>→</kbd> rotate the selected reflector;
           <kbd>↑</kbd>/<kbd>↓</kbd> adjust its rotation speed;
