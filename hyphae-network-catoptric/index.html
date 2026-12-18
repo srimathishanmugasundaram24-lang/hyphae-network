@@ -101,6 +101,7 @@
         <button id="musicToggleButton" type="button" aria-pressed="true">Music: ON</button>
         <button id="soundToggleButton" type="button" aria-pressed="true">Sound Effects: ON</button>
         <button id="achievementsButton" type="button" aria-haspopup="dialog" aria-controls="achievementsOverlay">Achievements</button>
+        <button id="leaderboardButton" type="button" aria-haspopup="dialog" aria-controls="leaderboardOverlay">Leaderboard</button>
         <button id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsOverlay">Settings</button>
       </nav>
 
@@ -164,6 +165,47 @@
         <button class="overlay-secondary-button" id="achievementsBackButton" type="button">
           Back to Main Menu
         </button>
+      </section>
+    </div>
+
+    <div class="game-overlay leaderboard-overlay" id="leaderboardOverlay" hidden>
+      <section class="level-dialog leaderboard-dialog" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle">
+        <div class="settings-sparkle" aria-hidden="true">✦ 🍄 ✦</div>
+        <h2 id="leaderboardTitle">Mushroom World Leaderboard</h2>
+        <p>Top scores saved on this device. This is a local leaderboard, not an online ranking.</p>
+        <form class="leaderboard-form" id="leaderboardForm">
+          <label for="leaderboardNameInput">Player name</label>
+          <div class="leaderboard-name-entry">
+            <input
+              id="leaderboardNameInput"
+              name="playerName"
+              type="text"
+              maxlength="20"
+              autocomplete="nickname"
+              placeholder="Your mushroom name"
+              required
+            >
+            <button class="overlay-primary-button" type="submit">Save Name</button>
+          </div>
+        </form>
+        <p class="leaderboard-status" id="leaderboardStatus" role="status" aria-live="polite"></p>
+        <p class="leaderboard-current-position" id="leaderboardCurrentPosition" hidden></p>
+        <div class="leaderboard-table" aria-label="Local high scores">
+          <div class="leaderboard-columns" aria-hidden="true">
+            <span>Rank</span>
+            <span>Player</span>
+            <span>Score</span>
+            <span>Completed</span>
+          </div>
+          <ol class="leaderboard-list" id="leaderboardList" aria-label="Top ten local scores"></ol>
+          <p class="leaderboard-empty" id="leaderboardEmpty">No scores yet. Play a chamber to claim a spot!</p>
+        </div>
+        <div class="leaderboard-actions">
+          <button class="overlay-danger-button" id="clearLeaderboardButton" type="button">Clear Leaderboard</button>
+          <button class="overlay-secondary-button" id="leaderboardBackButton" type="button">
+            Back to Main Menu
+          </button>
+        </div>
       </section>
     </div>
 
@@ -352,6 +394,9 @@
           <button class="overlay-primary-button" id="playAgainButton" type="button">Play Again</button>
           <button class="overlay-secondary-button" id="gameOverMainMenuButton" type="button">Main Menu</button>
         </div>
+        <button class="overlay-secondary-button game-over-leaderboard-button" id="gameOverLeaderboardButton" type="button">
+          View Leaderboard
+        </button>
       </section>
     </div>
 

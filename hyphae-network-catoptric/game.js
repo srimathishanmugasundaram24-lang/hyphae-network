@@ -30,6 +30,7 @@ let gameOverScore;
 let gameOverCompletedLevels;
 let playAgainButton;
 let gameOverMainMenuButton;
+let gameOverLeaderboardButton;
 let levelGrid;
 let levelCompleteTitle;
 let levelCompleteMessage;
@@ -67,6 +68,16 @@ let achievementsBackButton;
 let achievementSummary;
 let achievementProgressSummary;
 let achievementGrid;
+let leaderboardButton;
+let leaderboardOverlay;
+let leaderboardForm;
+let leaderboardNameInput;
+let leaderboardStatus;
+let leaderboardCurrentPosition;
+let leaderboardList;
+let leaderboardEmpty;
+let clearLeaderboardButton;
+let leaderboardBackButton;
 let achievementPopup;
 let achievementPopupBadge;
 let achievementPopupTitle;
@@ -265,7 +276,9 @@ function openMenuPanel(panel) {
       ? "levelSelect"
       : !levelCompleteOverlay.hidden
         ? "levelComplete"
-        : null;
+        : !gameOverOverlay.hidden
+          ? "gameOver"
+          : null;
   resumeAfterMenuPanel =
     gameState.isPlaying && !gameState.isPaused && menuPanelReturnOverlay === null;
   if (resumeAfterMenuPanel) {
@@ -278,15 +291,20 @@ function openMenuPanel(panel) {
         ? "Back to Level Select"
         : menuPanelReturnOverlay === "levelComplete"
           ? "Back to Level Complete"
-          : "Back to Main Menu";
+          : menuPanelReturnOverlay === "gameOver"
+            ? "Back to Game Over"
+            : "Back to Main Menu";
   settingsBackButton.textContent = backLabel;
   achievementsBackButton.textContent = backLabel;
+  leaderboardBackButton.textContent = backLabel;
   pauseOverlay.hidden = true;
   levelSelectOverlay.hidden = true;
   levelCompleteOverlay.hidden = true;
+  gameOverOverlay.hidden = true;
   tutorialOverlay.hidden = panel !== tutorialOverlay;
   settingsOverlay.hidden = panel !== settingsOverlay;
   achievementsOverlay.hidden = panel !== achievementsOverlay;
+  leaderboardOverlay.hidden = panel !== leaderboardOverlay;
   if (panel === settingsOverlay) {
     settingsStatus.textContent = "";
     renderSettingsControls();
@@ -294,6 +312,10 @@ function openMenuPanel(panel) {
   } else if (panel === achievementsOverlay) {
     renderAchievements();
     achievementsBackButton.focus();
+  } else if (panel === leaderboardOverlay) {
+    leaderboardNameInput.value = leaderboardPlayerName;
+    renderLeaderboard();
+    leaderboardNameInput.focus();
   } else {
     renderTutorialStep();
     tutorialNextButton.focus();
@@ -305,12 +327,15 @@ function openMenuPanel(panel) {
 function closeMenuPanel(panel, returnButton) {
   panel.hidden = true;
   const returningToPause = menuPanelReturnOverlay === "pause";
+  const returningToGameOver = menuPanelReturnOverlay === "gameOver";
   if (returningToPause) {
     pauseOverlay.hidden = false;
   } else if (menuPanelReturnOverlay === "levelSelect") {
     levelSelectOverlay.hidden = false;
   } else if (menuPanelReturnOverlay === "levelComplete") {
     levelCompleteOverlay.hidden = false;
+  } else if (returningToGameOver) {
+    gameOverOverlay.hidden = false;
   } else if (resumeAfterMenuPanel) {
     gameState.isPaused = false;
   }
@@ -318,6 +343,8 @@ function closeMenuPanel(panel, returnButton) {
   resumeAfterMenuPanel = false;
   if (returningToPause) {
     resumePauseButton.focus();
+  } else if (returningToGameOver) {
+    gameOverLeaderboardButton.focus();
   } else {
     returnButton.focus();
   }
@@ -338,6 +365,14 @@ function openAchievements() {
 
 function closeAchievements() {
   closeMenuPanel(achievementsOverlay, achievementsButton);
+}
+
+function openLeaderboard() {
+  openMenuPanel(leaderboardOverlay);
+}
+
+function closeLeaderboard() {
+  closeMenuPanel(leaderboardOverlay, leaderboardButton);
 }
 
 function openTutorial() {
@@ -778,6 +813,10 @@ const LEVEL_CONFIGS = [
 const LEVEL_PROGRESS_STORAGE_KEY = "hyphaeNetworkCatoptric.maxUnlockedLevel";
 const AUDIO_SETTINGS_STORAGE_KEY = "hyphaeNetworkCatoptric.audioSettings";
 const ACHIEVEMENT_PROGRESS_STORAGE_KEY = "hyphaeNetworkCatoptric.achievements";
+const LEADERBOARD_STORAGE_KEY = "hyphaeNetworkCatoptric.localLeaderboard";
+const LEADERBOARD_PLAYER_NAME_STORAGE_KEY = "hyphaeNetworkCatoptric.leaderboardPlayerName";
+const MAX_PLAYER_NAME_LENGTH = 20;
+const LEADERBOARD_DISPLAY_LIMIT = 10;
 const MUSIC_SEQUENCE = [
   523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46,
   523.25, 659.25, 783.99, 1046.5, 880, 783.99, 659.25, 587.33
@@ -875,6 +914,8 @@ const ACHIEVEMENTS = [
 let maxUnlockedLevel = loadUnlockedLevel();
 let audioSettings = loadAudioSettings();
 let achievementProgress = loadAchievementProgress();
+let leaderboardEntries = loadLeaderboardEntries();
+let leaderboardPlayerName = loadLeaderboardPlayerName();
 let audioContext;
 let musicGain;
 let musicScheduler;
@@ -1043,6 +1084,261 @@ function loadAchievementProgress() {
   }
 }
 
+function normalizePlayerName(name) {
+  return typeof name === "string" ? name.trim().slice(0, MAX_PLAYER_NAME_LENGTH) : "";
+}
+
+function getPlayerNameKey(name) {
+  return normalizePlayerName(name).toLowerCase();
+}
+
+function compareLeaderboardEntries(first, second) {
+  return (
+    second.score - first.score ||
+    second.completedLevels - first.completedLevels ||
+    first.name.localeCompare(second.name, undefined, { sensitivity: "base" })
+  );
+}
+
+function loadLeaderboardEntries() {
+  try {
+    const savedEntries = JSON.parse(
+      window.localStorage.getItem(LEADERBOARD_STORAGE_KEY) || "[]"
+    );
+    if (!Array.isArray(savedEntries)) {
+      return [];
+    }
+
+    const uniqueEntries = new Map();
+    savedEntries.forEach((savedEntry) => {
+      const name = normalizePlayerName(savedEntry?.name);
+      const score = savedEntry?.score;
+      const completedLevels = savedEntry?.completedLevels;
+      if (
+        !name ||
+        !Number.isSafeInteger(score) ||
+        score < 0 ||
+        !Number.isInteger(completedLevels) ||
+        completedLevels < 0 ||
+        completedLevels > LEVEL_CONFIGS.length
+      ) {
+        return;
+      }
+
+      const entry = { name, score, completedLevels };
+      const key = getPlayerNameKey(name);
+      const existingEntry = uniqueEntries.get(key);
+      if (!existingEntry || compareLeaderboardEntries(entry, existingEntry) < 0) {
+        uniqueEntries.set(key, entry);
+      }
+    });
+
+    return [...uniqueEntries.values()].sort(compareLeaderboardEntries);
+  } catch (error) {
+    console.warn("Could not load the local leaderboard from localStorage.", error);
+    return [];
+  }
+}
+
+function loadLeaderboardPlayerName() {
+  try {
+    return normalizePlayerName(
+      window.localStorage.getItem(LEADERBOARD_PLAYER_NAME_STORAGE_KEY)
+    );
+  } catch (error) {
+    console.warn("Could not load the saved leaderboard player name.", error);
+    return "";
+  }
+}
+
+function saveLeaderboardEntries() {
+  try {
+    window.localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(leaderboardEntries));
+    return true;
+  } catch (error) {
+    console.warn("Could not save the local leaderboard to localStorage.", error);
+    return false;
+  }
+}
+
+function saveLeaderboardPlayerName() {
+  try {
+    window.localStorage.setItem(
+      LEADERBOARD_PLAYER_NAME_STORAGE_KEY,
+      leaderboardPlayerName
+    );
+    return true;
+  } catch (error) {
+    console.warn("Could not save the leaderboard player name.", error);
+    return false;
+  }
+}
+
+function renderLeaderboard(statusMessage = "") {
+  if (!leaderboardList) {
+    return;
+  }
+
+  const sortedEntries = [...leaderboardEntries].sort(compareLeaderboardEntries);
+  const playerNameKey = getPlayerNameKey(leaderboardPlayerName);
+  const playerRank = playerNameKey
+    ? sortedEntries.findIndex((entry) => getPlayerNameKey(entry.name) === playerNameKey) + 1
+    : 0;
+  leaderboardList.replaceChildren();
+  sortedEntries.slice(0, LEADERBOARD_DISPLAY_LIMIT).forEach((entry, index) => {
+    const isCurrentPlayer = getPlayerNameKey(entry.name) === playerNameKey;
+    const row = document.createElement("li");
+    row.className = `leaderboard-entry${isCurrentPlayer ? " current-player" : ""}`;
+    row.setAttribute(
+      "aria-label",
+      `Rank ${index + 1}: ${entry.name}, score ${entry.score}, ` +
+        `${entry.completedLevels} levels completed${isCurrentPlayer ? ", your best" : ""}`
+    );
+    if (isCurrentPlayer) {
+      row.setAttribute("aria-current", "true");
+    }
+
+    const rank = document.createElement("span");
+    rank.className = "leaderboard-entry-rank";
+    rank.textContent = `#${index + 1}`;
+
+    const name = document.createElement("span");
+    name.className = "leaderboard-entry-name";
+    name.textContent = entry.name;
+    if (isCurrentPlayer) {
+      const youLabel = document.createElement("span");
+      youLabel.className = "leaderboard-you";
+      youLabel.textContent = "YOU";
+      name.appendChild(youLabel);
+    }
+
+    const score = document.createElement("span");
+    score.className = "leaderboard-entry-score";
+    score.textContent = String(entry.score);
+
+    const levels = document.createElement("span");
+    levels.className = "leaderboard-entry-levels";
+    levels.textContent = String(entry.completedLevels);
+    levels.setAttribute("aria-label", `${entry.completedLevels} levels completed`);
+    row.append(rank, name, score, levels);
+    leaderboardList.appendChild(row);
+  });
+
+  leaderboardEmpty.hidden = sortedEntries.length > 0;
+  leaderboardCurrentPosition.hidden = playerRank === 0 || playerRank <= LEADERBOARD_DISPLAY_LIMIT;
+  if (playerRank > LEADERBOARD_DISPLAY_LIMIT) {
+    leaderboardCurrentPosition.textContent =
+      `Your highest score is ranked #${playerRank} of ${sortedEntries.length}, outside the top 10.`;
+  }
+
+  if (statusMessage) {
+    leaderboardStatus.textContent = statusMessage;
+  } else if (playerRank > 0) {
+    leaderboardStatus.textContent =
+      `Your local best: #${playerRank} of ${sortedEntries.length}.`;
+  } else if (leaderboardPlayerName) {
+    leaderboardStatus.textContent = "Play a chamber to add your score to the local board.";
+  } else {
+    leaderboardStatus.textContent = "Save a player name to track your local high score.";
+  }
+}
+
+function recordLeaderboardScore() {
+  const hasRecordedRun =
+    gameState.score > 0 ||
+    gameState.runCompletedLevels > 0 ||
+    gameState.isGameOver ||
+    gameState.isLevelComplete;
+  if (!leaderboardPlayerName || !hasRecordedRun) {
+    return false;
+  }
+
+  const entry = {
+    name: leaderboardPlayerName,
+    score: Math.max(0, Math.floor(gameState.score)),
+    completedLevels: Math.min(
+      LEVEL_CONFIGS.length,
+      Math.max(0, gameState.runCompletedLevels)
+    )
+  };
+  const playerNameKey = getPlayerNameKey(entry.name);
+  const existingIndex = leaderboardEntries.findIndex(
+    (savedEntry) => getPlayerNameKey(savedEntry.name) === playerNameKey
+  );
+  const previousEntries = leaderboardEntries.map((savedEntry) => ({ ...savedEntry }));
+  let changed = false;
+
+  if (existingIndex === -1) {
+    leaderboardEntries.push(entry);
+    changed = true;
+  } else if (compareLeaderboardEntries(entry, leaderboardEntries[existingIndex]) < 0) {
+    leaderboardEntries[existingIndex] = entry;
+    changed = true;
+  }
+
+  if (changed) {
+    leaderboardEntries.sort(compareLeaderboardEntries);
+    if (!saveLeaderboardEntries()) {
+      leaderboardEntries = previousEntries;
+      if (!leaderboardOverlay.hidden) {
+        renderLeaderboard("Could not save this score to local storage.");
+      }
+      return false;
+    }
+  }
+
+  if (!leaderboardOverlay.hidden) {
+    renderLeaderboard();
+  }
+  return true;
+}
+
+function savePlayerName(event) {
+  event.preventDefault();
+  const enteredName = normalizePlayerName(leaderboardNameInput.value);
+  if (!enteredName) {
+    leaderboardStatus.textContent = "Enter a player name before saving.";
+    leaderboardNameInput.focus();
+    return;
+  }
+
+  const previousName = leaderboardPlayerName;
+  leaderboardPlayerName = enteredName;
+  if (!saveLeaderboardPlayerName()) {
+    leaderboardPlayerName = previousName;
+    leaderboardNameInput.value = previousName;
+    leaderboardStatus.textContent = "Could not save your player name to local storage.";
+    return;
+  }
+
+  const hasCurrentRun =
+    gameState.score > 0 ||
+    gameState.runCompletedLevels > 0 ||
+    gameState.isGameOver ||
+    gameState.isLevelComplete;
+  const scoreSaved = !hasCurrentRun || recordLeaderboardScore();
+  renderLeaderboard(
+    scoreSaved
+      ? `${leaderboardPlayerName} saved on this device.`
+      : "Your name was saved, but the current score could not be saved."
+  );
+}
+
+function clearLeaderboard() {
+  if (!window.confirm("Clear all local leaderboard scores? This cannot be undone.")) {
+    return;
+  }
+
+  const previousEntries = leaderboardEntries;
+  leaderboardEntries = [];
+  if (!saveLeaderboardEntries()) {
+    leaderboardEntries = previousEntries;
+    renderLeaderboard("Could not clear the local leaderboard.");
+    return;
+  }
+  renderLeaderboard("The local leaderboard has been cleared.");
+}
+
 function saveUnlockedLevel() {
   try {
     window.localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, String(maxUnlockedLevel));
@@ -1093,6 +1389,7 @@ function initializeGame() {
   gameOverCompletedLevels = document.getElementById("gameOverCompletedLevels");
   playAgainButton = document.getElementById("playAgainButton");
   gameOverMainMenuButton = document.getElementById("gameOverMainMenuButton");
+  gameOverLeaderboardButton = document.getElementById("gameOverLeaderboardButton");
   startButton = document.getElementById("startGameButton");
   pauseButton = document.getElementById("pauseButton");
   restartButton = document.getElementById("restartButton");
@@ -1141,6 +1438,16 @@ function initializeGame() {
   achievementSummary = document.getElementById("achievementSummary");
   achievementProgressSummary = document.getElementById("achievementProgressSummary");
   achievementGrid = document.getElementById("achievementGrid");
+  leaderboardButton = document.getElementById("leaderboardButton");
+  leaderboardOverlay = document.getElementById("leaderboardOverlay");
+  leaderboardForm = document.getElementById("leaderboardForm");
+  leaderboardNameInput = document.getElementById("leaderboardNameInput");
+  leaderboardStatus = document.getElementById("leaderboardStatus");
+  leaderboardCurrentPosition = document.getElementById("leaderboardCurrentPosition");
+  leaderboardList = document.getElementById("leaderboardList");
+  leaderboardEmpty = document.getElementById("leaderboardEmpty");
+  clearLeaderboardButton = document.getElementById("clearLeaderboardButton");
+  leaderboardBackButton = document.getElementById("leaderboardBackButton");
   achievementPopup = document.getElementById("achievementPopup");
   achievementPopupBadge = document.getElementById("achievementPopupBadge");
   achievementPopupTitle = document.getElementById("achievementPopupTitle");
@@ -1162,6 +1469,7 @@ function initializeGame() {
     !gameOverCompletedLevels ||
     !playAgainButton ||
     !gameOverMainMenuButton ||
+    !gameOverLeaderboardButton ||
     !startButton ||
     !pauseButton ||
     !restartButton ||
@@ -1208,6 +1516,16 @@ function initializeGame() {
     !achievementSummary ||
     !achievementProgressSummary ||
     !achievementGrid ||
+    !leaderboardButton ||
+    !leaderboardOverlay ||
+    !leaderboardForm ||
+    !leaderboardNameInput ||
+    !leaderboardStatus ||
+    !leaderboardCurrentPosition ||
+    !leaderboardList ||
+    !leaderboardEmpty ||
+    !clearLeaderboardButton ||
+    !leaderboardBackButton ||
     !achievementPopup ||
     !achievementPopupBadge ||
     !achievementPopupTitle ||
@@ -1242,6 +1560,7 @@ function initializeGame() {
   pauseMainMenuButton.addEventListener("click", returnToMainMenu);
   playAgainButton.addEventListener("click", restartGame);
   gameOverMainMenuButton.addEventListener("click", returnToMainMenu);
+  gameOverLeaderboardButton.addEventListener("click", openLeaderboard);
   settingsButton.addEventListener("click", openSettings);
   settingsBackButton.addEventListener("click", closeSettings);
   resetProgressButton.addEventListener("click", resetGameProgress);
@@ -1257,11 +1576,16 @@ function initializeGame() {
   });
   achievementsButton.addEventListener("click", openAchievements);
   achievementsBackButton.addEventListener("click", closeAchievements);
+  leaderboardButton.addEventListener("click", openLeaderboard);
+  leaderboardForm.addEventListener("submit", savePlayerName);
+  clearLeaderboardButton.addEventListener("click", clearLeaderboard);
+  leaderboardBackButton.addEventListener("click", closeLeaderboard);
   achievementPopupDismiss.addEventListener("click", dismissAchievementPopup);
   document.addEventListener("fullscreenchange", synchronizeFullscreenSetting);
   renderAudioControls();
   renderSettingsControls();
   renderAchievements();
+  renderLeaderboard();
   synchronizeFullscreenSetting();
   initializeInputHandlers();
   renderLevelSelect();
@@ -1431,6 +1755,7 @@ function restartCurrentLevel() {
 }
 
 function returnToMainMenu() {
+  recordLeaderboardScore();
   initializeNewGame(1);
   startButton.focus();
 }
@@ -1513,6 +1838,7 @@ function endGame(message) {
   gameOverOverlay.hidden = false;
   playAgainButton.focus();
   playSoundEffect("gameOver");
+  recordLeaderboardScore();
   updateHUD();
 }
 
@@ -1528,6 +1854,7 @@ function completeLevel() {
   gameState.runCompletedLevels += 1;
   playSoundEffect("levelComplete");
   recordCompletedLevel();
+  recordLeaderboardScore();
   maxUnlockedLevel = Math.max(
     maxUnlockedLevel,
     Math.min(LEVEL_CONFIGS.length, gameState.currentLevel + 1)
@@ -1836,6 +2163,13 @@ function handleKeyboardInput(event) {
   if (pauseOverlay && !pauseOverlay.hidden) {
     if (event.code === "Escape") {
       resumeGame();
+    }
+    return;
+  }
+
+  if (leaderboardOverlay && !leaderboardOverlay.hidden) {
+    if (event.code === "Escape") {
+      closeLeaderboard();
     }
     return;
   }

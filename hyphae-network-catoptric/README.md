@@ -56,6 +56,15 @@ Open Achievements to see earned badges, stars, bonus points, and progress toward
 level-completion, energy-restoration, puzzle, and score milestones. Achievement
 rewards are granted once and saved separately from audio and display settings.
 
+## Local leaderboard
+
+Open **Leaderboard** from the game controls or Game Over screen to save a player
+name and view the top ten scores stored on this device. Your best score and
+completed chamber count are updated when a run ends or a chamber is completed;
+names are matched without regard to letter case. The board is local to this
+browser and is not an online ranking. Use **Clear Leaderboard** to remove its
+scores after confirming.
+
 ## Run the project
 
 Open `index.html` in a modern web browser. No build step or dependencies are
