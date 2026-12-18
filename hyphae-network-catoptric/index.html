@@ -87,6 +87,7 @@
         <button id="levelSelectButton" type="button">Level Select</button>
         <button id="musicToggleButton" type="button" aria-pressed="true">Music: ON</button>
         <button id="soundToggleButton" type="button" aria-pressed="true">Sound Effects: ON</button>
+        <button id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsOverlay">Settings</button>
       </nav>
 
       <aside class="instructions" aria-labelledby="instructionsHeading">
@@ -100,6 +101,43 @@
         </p>
       </aside>
     </section>
+
+    <div class="game-overlay settings-overlay" id="settingsOverlay" hidden>
+      <section class="level-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="settings-sparkle" aria-hidden="true">✦ 🍄 ✦</div>
+        <h2 id="settingsTitle">Mushroom World Settings</h2>
+        <p>Make your adventure feel just right.</p>
+        <div class="settings-options">
+          <div class="settings-option">
+            <label for="musicVolumeInput">Background Music</label>
+            <output id="musicVolumeValue" for="musicVolumeInput">55%</output>
+            <input class="settings-range" id="musicVolumeInput" type="range" min="0" max="100" value="55">
+          </div>
+          <div class="settings-option">
+            <label for="soundEffectsVolumeInput">Sound Effects</label>
+            <output id="soundEffectsVolumeValue" for="soundEffectsVolumeInput">65%</output>
+            <input class="settings-range" id="soundEffectsVolumeInput" type="range" min="0" max="100" value="65">
+          </div>
+          <div class="settings-option settings-toggle-option">
+            <div>
+              <label for="fullscreenInput">Fullscreen</label>
+              <p>Use the whole screen for your adventure.</p>
+            </div>
+            <input id="fullscreenInput" type="checkbox">
+          </div>
+          <div class="settings-option">
+            <label for="brightnessInput">Game Brightness</label>
+            <output id="brightnessValue" for="brightnessInput">100%</output>
+            <input class="settings-range" id="brightnessInput" type="range" min="50" max="150" value="100">
+          </div>
+        </div>
+        <p class="settings-status" id="settingsStatus" role="status" aria-live="polite"></p>
+        <div class="settings-actions">
+          <button class="overlay-danger-button" id="resetProgressButton" type="button">Reset All Progress</button>
+          <button class="overlay-secondary-button" id="settingsBackButton" type="button">Back to Main Menu</button>
+        </div>
+      </section>
+    </div>
 
     <footer class="game-footer">
       <p>Developed with HTML5 Canvas</p>

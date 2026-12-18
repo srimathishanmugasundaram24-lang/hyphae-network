@@ -25,7 +25,21 @@ let nextLevelButton;
 let levelCompleteSelectButton;
 let musicToggleButton;
 let soundToggleButton;
+let settingsButton;
+let settingsOverlay;
+let settingsBackButton;
+let resetProgressButton;
+let musicVolumeInput;
+let musicVolumeValue;
+let soundEffectsVolumeInput;
+let soundEffectsVolumeValue;
+let fullscreenInput;
+let brightnessInput;
+let brightnessValue;
+let settingsStatus;
 let resumeAfterLevelSelect = false;
+let resumeAfterSettings = false;
+let settingsReturnOverlay = null;
 
 function loadAudioSettings() {
   try {
@@ -35,19 +49,37 @@ function loadAudioSettings() {
     return {
       music: typeof savedSettings?.music === "boolean" ? savedSettings.music : true,
       soundEffects:
-        typeof savedSettings?.soundEffects === "boolean" ? savedSettings.soundEffects : true
+        typeof savedSettings?.soundEffects === "boolean" ? savedSettings.soundEffects : true,
+      musicVolume: readSettingPercent(savedSettings?.musicVolume, 55),
+      soundEffectsVolume: readSettingPercent(savedSettings?.soundEffectsVolume, 65),
+      brightness: readSettingPercent(savedSettings?.brightness, 100, 50, 150),
+      fullscreen: typeof savedSettings?.fullscreen === "boolean" ? savedSettings.fullscreen : false
     };
   } catch (error) {
-    console.warn("Could not load audio settings from localStorage.", error);
-    return { music: true, soundEffects: true };
+    console.warn("Could not load saved game settings from localStorage.", error);
+    return {
+      music: true,
+      soundEffects: true,
+      musicVolume: 55,
+      soundEffectsVolume: 65,
+      brightness: 100,
+      fullscreen: false
+    };
   }
+}
+
+function readSettingPercent(value, fallback, minimum = 0, maximum = 100) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.round(Math.min(maximum, Math.max(minimum, value)));
 }
 
 function saveAudioSettings() {
   try {
     window.localStorage.setItem(AUDIO_SETTINGS_STORAGE_KEY, JSON.stringify(audioSettings));
   } catch (error) {
-    console.warn("Could not save audio settings to localStorage.", error);
+    console.warn("Could not save game settings to localStorage.", error);
   }
 }
 
@@ -56,6 +88,19 @@ function renderAudioControls() {
   musicToggleButton.setAttribute("aria-pressed", String(audioSettings.music));
   soundToggleButton.textContent = `Sound Effects: ${audioSettings.soundEffects ? "ON" : "OFF"}`;
   soundToggleButton.setAttribute("aria-pressed", String(audioSettings.soundEffects));
+}
+
+function renderSettingsControls() {
+  musicVolumeInput.value = String(audioSettings.musicVolume);
+  musicVolumeValue.value = `${audioSettings.musicVolume}%`;
+  musicVolumeValue.textContent = `${audioSettings.musicVolume}%`;
+  soundEffectsVolumeInput.value = String(audioSettings.soundEffectsVolume);
+  soundEffectsVolumeValue.value = `${audioSettings.soundEffectsVolume}%`;
+  soundEffectsVolumeValue.textContent = `${audioSettings.soundEffectsVolume}%`;
+  fullscreenInput.checked = Boolean(document.fullscreenElement);
+  brightnessInput.value = String(audioSettings.brightness);
+  brightnessValue.value = `${audioSettings.brightness}%`;
+  brightnessValue.textContent = `${audioSettings.brightness}%`;
 }
 
 function toggleMusic() {
@@ -67,15 +112,163 @@ function toggleMusic() {
   } else {
     stopBackgroundMusic();
   }
+  applyMusicVolume();
 }
 
 function toggleSoundEffects() {
   audioSettings.soundEffects = !audioSettings.soundEffects;
   saveAudioSettings();
   renderAudioControls();
+  applySoundEffectsVolume();
   if (!audioSettings.soundEffects) {
     stopSoundEffects();
+    resetMusicDuck();
   }
+}
+
+function applyMusicVolume(timeConstant = 0.05) {
+  if (!audioContext || !musicGain) {
+    return;
+  }
+  const now = audioContext.currentTime;
+  const volume = audioSettings.music
+    ? 0.16 * (audioSettings.musicVolume / 100) * musicDuckLevel
+    : 0;
+  musicGain.gain.cancelScheduledValues(now);
+  musicGain.gain.setTargetAtTime(volume, now, timeConstant);
+}
+
+function applySoundEffectsVolume() {
+  if (!audioContext || !effectsGain) {
+    return;
+  }
+  const now = audioContext.currentTime;
+  const volume = audioSettings.soundEffects ? audioSettings.soundEffectsVolume / 100 : 0;
+  effectsGain.gain.cancelScheduledValues(now);
+  effectsGain.gain.setTargetAtTime(volume, now, 0.04);
+}
+
+function resetMusicDuck() {
+  if (musicDuckTimeout !== undefined) {
+    window.clearTimeout(musicDuckTimeout);
+    musicDuckTimeout = undefined;
+  }
+  musicDuckLevel = 1;
+  applyMusicVolume();
+}
+
+function updateMusicVolumeSetting() {
+  audioSettings.musicVolume = Number(musicVolumeInput.value);
+  musicVolumeValue.value = `${audioSettings.musicVolume}%`;
+  musicVolumeValue.textContent = `${audioSettings.musicVolume}%`;
+  saveAudioSettings();
+  applyMusicVolume();
+}
+
+function updateSoundEffectsVolumeSetting() {
+  audioSettings.soundEffectsVolume = Number(soundEffectsVolumeInput.value);
+  soundEffectsVolumeValue.value = `${audioSettings.soundEffectsVolume}%`;
+  soundEffectsVolumeValue.textContent = `${audioSettings.soundEffectsVolume}%`;
+  saveAudioSettings();
+  applySoundEffectsVolume();
+}
+
+function updateBrightnessSetting() {
+  audioSettings.brightness = Number(brightnessInput.value);
+  brightnessValue.value = `${audioSettings.brightness}%`;
+  brightnessValue.textContent = `${audioSettings.brightness}%`;
+  saveAudioSettings();
+  applyGameBrightness();
+}
+
+function applyGameBrightness() {
+  if (canvas) {
+    canvas.style.filter = `brightness(${audioSettings.brightness / 100})`;
+  }
+}
+
+async function setFullscreen(enabled) {
+  if (Boolean(document.fullscreenElement) === enabled) {
+    synchronizeFullscreenSetting();
+    return;
+  }
+
+  try {
+    if (enabled) {
+      if (typeof document.documentElement.requestFullscreen !== "function") {
+        throw new Error("Fullscreen is not supported by this browser.");
+      }
+      await document.documentElement.requestFullscreen();
+    } else {
+      if (typeof document.exitFullscreen !== "function") {
+        throw new Error("Exiting fullscreen is not supported by this browser.");
+      }
+      await document.exitFullscreen();
+    }
+  } catch (error) {
+    console.warn("Could not change fullscreen mode.", error);
+    synchronizeFullscreenSetting();
+  }
+}
+
+function synchronizeFullscreenSetting() {
+  audioSettings.fullscreen = Boolean(document.fullscreenElement);
+  saveAudioSettings();
+  if (fullscreenInput) {
+    renderSettingsControls();
+  }
+}
+
+function openSettings() {
+  settingsReturnOverlay = !levelSelectOverlay.hidden
+    ? "levelSelect"
+    : !levelCompleteOverlay.hidden
+      ? "levelComplete"
+      : null;
+  resumeAfterSettings = gameState.isPlaying && !gameState.isPaused && !settingsReturnOverlay;
+  if (resumeAfterSettings) {
+    gameState.isPaused = true;
+  }
+  levelSelectOverlay.hidden = true;
+  levelCompleteOverlay.hidden = true;
+  settingsStatus.textContent = "";
+  renderSettingsControls();
+  settingsOverlay.hidden = false;
+  settingsBackButton.focus();
+  updateHUD();
+}
+
+function closeSettings() {
+  settingsOverlay.hidden = true;
+  if (settingsReturnOverlay === "levelSelect") {
+    levelSelectOverlay.hidden = false;
+  } else if (settingsReturnOverlay === "levelComplete") {
+    levelCompleteOverlay.hidden = false;
+  } else if (resumeAfterSettings) {
+    gameState.isPaused = false;
+  }
+  settingsReturnOverlay = null;
+  resumeAfterSettings = false;
+  settingsButton.focus();
+  updateHUD();
+}
+
+function resetGameProgress() {
+  if (
+    !window.confirm(
+      "Reset all unlocked levels and the current run? Your audio and display settings will be kept."
+    )
+  ) {
+    return;
+  }
+
+  maxUnlockedLevel = 1;
+  saveUnlockedLevel();
+  renderLevelSelect();
+  settingsReturnOverlay = null;
+  resumeAfterSettings = false;
+  initializeNewGame(1);
+  settingsStatus.textContent = "Progress reset. Your settings have been kept.";
 }
 
 function ensureAudioContext() {
@@ -97,6 +290,11 @@ function ensureAudioContext() {
     musicGain = audioContext.createGain();
     musicGain.gain.value = 0;
     musicGain.connect(audioContext.destination);
+    effectsGain = audioContext.createGain();
+    effectsGain.gain.value = audioSettings.soundEffects
+      ? audioSettings.soundEffectsVolume / 100
+      : 0;
+    effectsGain.connect(audioContext.destination);
     return true;
   } catch (error) {
     console.warn("Could not initialize game audio.", error);
@@ -128,8 +326,7 @@ function startBackgroundMusic() {
   }
 
   const now = audioContext.currentTime;
-  musicGain.gain.cancelScheduledValues(now);
-  musicGain.gain.setTargetAtTime(0.16, now, 0.08);
+  applyMusicVolume(0.08);
   musicNextNoteTime = now + 0.05;
   musicScheduler = window.setInterval(scheduleMusicNotes, 100);
   scheduleMusicNotes();
@@ -166,11 +363,7 @@ function stopBackgroundMusic() {
     musicScheduler = undefined;
   }
 
-  if (audioContext && musicGain) {
-    const now = audioContext.currentTime;
-    musicGain.gain.cancelScheduledValues(now);
-    musicGain.gain.setTargetAtTime(0, now, 0.025);
-  }
+  applyMusicVolume(0.025);
 }
 
 function stopSoundEffects() {
@@ -201,12 +394,14 @@ function playSoundEffect(effectName) {
 
   stopSoundEffects();
   const effectNotes = SOUND_EFFECTS[effectName];
-  if (audioSettings.music && musicGain) {
-    const now = audioContext.currentTime;
+  if (audioSettings.music && musicScheduler !== undefined && musicGain) {
     const effectEnd = Math.max(...effectNotes.map(({ offset, duration }) => offset + duration));
-    musicGain.gain.cancelScheduledValues(now);
-    musicGain.gain.setTargetAtTime(0.055, now, 0.025);
-    musicGain.gain.setTargetAtTime(0.16, now + effectEnd + 0.04, 0.06);
+    musicDuckLevel = 0.34;
+    applyMusicVolume(0.025);
+    if (musicDuckTimeout !== undefined) {
+      window.clearTimeout(musicDuckTimeout);
+    }
+    musicDuckTimeout = window.setTimeout(resetMusicDuck, (effectEnd + 0.04) * 1000);
   }
 
   effectNotes.forEach(({ frequency, offset, duration }) => {
@@ -220,7 +415,7 @@ function playSoundEffect(effectName) {
     gain.gain.linearRampToValueAtTime(0.13, noteStart + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
     oscillator.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(effectsGain);
     oscillator.onended = () => {
       activeSoundEffectVoices = activeSoundEffectVoices.filter(
         (voice) => voice.oscillator !== oscillator
@@ -344,6 +539,9 @@ let musicNextNoteTime = 0;
 let musicNoteIndex = 0;
 let activeSoundEffectVoices = [];
 let audioUnavailableWarningShown = false;
+let effectsGain;
+let musicDuckLevel = 1;
+let musicDuckTimeout;
 const reflectors = reflectorDefaults.map((reflector) => ({
   ...reflector,
   targetAngle: reflector.angle
@@ -527,6 +725,18 @@ function initializeGame() {
   closeLevelSelectButton = document.getElementById("closeLevelSelectButton");
   nextLevelButton = document.getElementById("nextLevelButton");
   levelCompleteSelectButton = document.getElementById("levelCompleteSelectButton");
+  settingsButton = document.getElementById("settingsButton");
+  settingsOverlay = document.getElementById("settingsOverlay");
+  settingsBackButton = document.getElementById("settingsBackButton");
+  resetProgressButton = document.getElementById("resetProgressButton");
+  musicVolumeInput = document.getElementById("musicVolumeInput");
+  musicVolumeValue = document.getElementById("musicVolumeValue");
+  soundEffectsVolumeInput = document.getElementById("soundEffectsVolumeInput");
+  soundEffectsVolumeValue = document.getElementById("soundEffectsVolumeValue");
+  fullscreenInput = document.getElementById("fullscreenInput");
+  brightnessInput = document.getElementById("brightnessInput");
+  brightnessValue = document.getElementById("brightnessValue");
+  settingsStatus = document.getElementById("settingsStatus");
 
   if (
     Object.values(hudElements).some((element) => !element) ||
@@ -543,7 +753,19 @@ function initializeGame() {
     !levelCompleteMessage ||
     !closeLevelSelectButton ||
     !nextLevelButton ||
-    !levelCompleteSelectButton
+    !levelCompleteSelectButton ||
+    !settingsButton ||
+    !settingsOverlay ||
+    !settingsBackButton ||
+    !resetProgressButton ||
+    !musicVolumeInput ||
+    !musicVolumeValue ||
+    !soundEffectsVolumeInput ||
+    !soundEffectsVolumeValue ||
+    !fullscreenInput ||
+    !brightnessInput ||
+    !brightnessValue ||
+    !settingsStatus
   ) {
     console.error("One or more game HUD elements or control buttons were not found.");
     return;
@@ -562,10 +784,23 @@ function initializeGame() {
   closeLevelSelectButton.addEventListener("click", closeLevelSelect);
   nextLevelButton.addEventListener("click", advanceFromLevelComplete);
   levelCompleteSelectButton.addEventListener("click", openLevelSelect);
+  settingsButton.addEventListener("click", openSettings);
+  settingsBackButton.addEventListener("click", closeSettings);
+  resetProgressButton.addEventListener("click", resetGameProgress);
+  musicVolumeInput.addEventListener("input", updateMusicVolumeSetting);
+  soundEffectsVolumeInput.addEventListener("input", updateSoundEffectsVolumeSetting);
+  brightnessInput.addEventListener("input", updateBrightnessSetting);
+  fullscreenInput.addEventListener("change", () => {
+    setFullscreen(fullscreenInput.checked);
+  });
+  document.addEventListener("fullscreenchange", synchronizeFullscreenSetting);
   renderAudioControls();
+  renderSettingsControls();
+  synchronizeFullscreenSetting();
   initializeInputHandlers();
   renderLevelSelect();
   initializeNewGame();
+  applyGameBrightness();
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   requestAnimationFrame(gameLoop);
@@ -987,6 +1222,13 @@ function initializeInputHandlers() {
 }
 
 function handleKeyboardInput(event) {
+  if (settingsOverlay && !settingsOverlay.hidden) {
+    if (event.code === "Escape") {
+      closeSettings();
+    }
+    return;
+  }
+
   if (levelSelectOverlay && !levelSelectOverlay.hidden) {
     if (event.code === "Escape") {
       closeLevelSelect();
