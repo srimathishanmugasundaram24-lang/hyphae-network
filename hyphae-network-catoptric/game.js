@@ -37,9 +37,23 @@ let fullscreenInput;
 let brightnessInput;
 let brightnessValue;
 let settingsStatus;
+let achievementsButton;
+let achievementsOverlay;
+let achievementsBackButton;
+let achievementSummary;
+let achievementProgressSummary;
+let achievementGrid;
+let achievementPopup;
+let achievementPopupBadge;
+let achievementPopupTitle;
+let achievementPopupDescription;
+let achievementPopupReward;
+let achievementPopupDismiss;
 let resumeAfterLevelSelect = false;
-let resumeAfterSettings = false;
-let settingsReturnOverlay = null;
+let resumeAfterMenuPanel = false;
+let menuPanelReturnOverlay = null;
+let achievementPopupQueue = [];
+let achievementPopupTimer;
 
 function loadAudioSettings() {
   try {
@@ -219,44 +233,68 @@ function synchronizeFullscreenSetting() {
   }
 }
 
-function openSettings() {
-  settingsReturnOverlay = !levelSelectOverlay.hidden
+function openMenuPanel(panel) {
+  menuPanelReturnOverlay = !levelSelectOverlay.hidden
     ? "levelSelect"
     : !levelCompleteOverlay.hidden
       ? "levelComplete"
       : null;
-  resumeAfterSettings = gameState.isPlaying && !gameState.isPaused && !settingsReturnOverlay;
-  if (resumeAfterSettings) {
+  resumeAfterMenuPanel =
+    gameState.isPlaying && !gameState.isPaused && menuPanelReturnOverlay === null;
+  if (resumeAfterMenuPanel) {
     gameState.isPaused = true;
   }
   levelSelectOverlay.hidden = true;
   levelCompleteOverlay.hidden = true;
-  settingsStatus.textContent = "";
-  renderSettingsControls();
-  settingsOverlay.hidden = false;
-  settingsBackButton.focus();
+  settingsOverlay.hidden = panel !== settingsOverlay;
+  achievementsOverlay.hidden = panel !== achievementsOverlay;
+  if (panel === settingsOverlay) {
+    settingsStatus.textContent = "";
+    renderSettingsControls();
+    settingsBackButton.focus();
+  } else {
+    renderAchievements();
+    achievementsBackButton.focus();
+  }
+  panel.hidden = false;
   updateHUD();
 }
 
-function closeSettings() {
-  settingsOverlay.hidden = true;
-  if (settingsReturnOverlay === "levelSelect") {
+function closeMenuPanel(panel, returnButton) {
+  panel.hidden = true;
+  if (menuPanelReturnOverlay === "levelSelect") {
     levelSelectOverlay.hidden = false;
-  } else if (settingsReturnOverlay === "levelComplete") {
+  } else if (menuPanelReturnOverlay === "levelComplete") {
     levelCompleteOverlay.hidden = false;
-  } else if (resumeAfterSettings) {
+  } else if (resumeAfterMenuPanel) {
     gameState.isPaused = false;
   }
-  settingsReturnOverlay = null;
-  resumeAfterSettings = false;
-  settingsButton.focus();
+  menuPanelReturnOverlay = null;
+  resumeAfterMenuPanel = false;
+  returnButton.focus();
   updateHUD();
+}
+
+function openSettings() {
+  openMenuPanel(settingsOverlay);
+}
+
+function closeSettings() {
+  closeMenuPanel(settingsOverlay, settingsButton);
+}
+
+function openAchievements() {
+  openMenuPanel(achievementsOverlay);
+}
+
+function closeAchievements() {
+  closeMenuPanel(achievementsOverlay, achievementsButton);
 }
 
 function resetGameProgress() {
   if (
     !window.confirm(
-      "Reset all unlocked levels and the current run? Your audio and display settings will be kept."
+      "Reset unlocked levels, achievements, and the current run? Your audio and display settings will be kept."
     )
   ) {
     return;
@@ -264,11 +302,149 @@ function resetGameProgress() {
 
   maxUnlockedLevel = 1;
   saveUnlockedLevel();
+  achievementProgress = {
+    unlockedIds: [],
+    completedLevels: [],
+    totalEnergyCollected: 0
+  };
+  saveAchievementProgress();
   renderLevelSelect();
-  settingsReturnOverlay = null;
-  resumeAfterSettings = false;
+  renderAchievements();
+  menuPanelReturnOverlay = null;
+  resumeAfterMenuPanel = false;
+  clearAchievementPopups();
   initializeNewGame(1);
   settingsStatus.textContent = "Progress reset. Your settings have been kept.";
+}
+
+function renderAchievements() {
+  if (!achievementGrid) {
+    return;
+  }
+
+  const unlocked = new Set(achievementProgress.unlockedIds);
+  const totalStars = ACHIEVEMENTS.reduce(
+    (total, achievement) => total + (unlocked.has(achievement.id) ? achievement.reward.stars : 0),
+    0
+  );
+  achievementSummary.textContent =
+    `${unlocked.size} / ${ACHIEVEMENTS.length} unlocked  ·  ⭐ ${totalStars} stars`;
+  achievementProgressSummary.textContent =
+    `${achievementProgress.completedLevels.length} unique chambers completed  ·  ` +
+    `${Math.floor(achievementProgress.totalEnergyCollected)} energy restored`;
+  achievementGrid.replaceChildren();
+
+  ACHIEVEMENTS.forEach((achievement) => {
+    const isUnlocked = unlocked.has(achievement.id);
+    const card = document.createElement("article");
+    card.className = `achievement-card ${isUnlocked ? "unlocked" : "locked"}`;
+
+    const badge = document.createElement("span");
+    badge.className = "achievement-card-badge";
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = isUnlocked ? achievement.badge : "🔒";
+
+    const copy = document.createElement("div");
+    copy.className = "achievement-card-copy";
+    const title = document.createElement("h3");
+    title.textContent = achievement.name;
+    const description = document.createElement("p");
+    description.className = "achievement-card-description";
+    description.textContent = achievement.description;
+    const status = document.createElement("p");
+    status.className = "achievement-card-status";
+    status.textContent = isUnlocked ? "UNLOCKED" : "LOCKED";
+    const reward = document.createElement("p");
+    reward.className = "achievement-card-reward";
+    reward.textContent =
+      `⭐ ${achievement.reward.stars}  ·  +${achievement.reward.bonusPoints} bonus points`;
+    copy.append(title, description, status, reward);
+    card.append(badge, copy);
+    achievementGrid.appendChild(card);
+  });
+}
+
+function saveAchievementProgress() {
+  try {
+    window.localStorage.setItem(
+      ACHIEVEMENT_PROGRESS_STORAGE_KEY,
+      JSON.stringify(achievementProgress)
+    );
+  } catch (error) {
+    console.warn("Could not save achievement progress to localStorage.", error);
+  }
+}
+
+function awardAchievement(achievementId) {
+  const achievement = ACHIEVEMENTS.find((item) => item.id === achievementId);
+  if (!achievement || achievementProgress.unlockedIds.includes(achievementId)) {
+    return false;
+  }
+
+  achievementProgress.unlockedIds.push(achievementId);
+  gameState.score += achievement.reward.bonusPoints;
+  saveAchievementProgress();
+  updateHUD();
+  queueAchievementPopup(achievement);
+  if (!achievementsOverlay.hidden) {
+    renderAchievements();
+  }
+  if (achievementId !== "score_sprout" && gameState.score >= 500) {
+    awardAchievement("score_sprout");
+  }
+  return true;
+}
+
+function queueAchievementPopup(achievement) {
+  achievementPopupQueue.push(achievement);
+  if (achievementPopupTimer === undefined) {
+    showNextAchievementPopup();
+  }
+}
+
+function showNextAchievementPopup() {
+  if (achievementPopupQueue.length === 0) {
+    achievementPopup.hidden = true;
+    achievementPopup.classList.remove("achievement-popup-visible");
+    achievementPopupTimer = undefined;
+    return;
+  }
+
+  const achievement = achievementPopupQueue.shift();
+  achievementPopupBadge.textContent = achievement.badge;
+  achievementPopupTitle.textContent = achievement.name;
+  achievementPopupDescription.textContent = achievement.description;
+  achievementPopupReward.textContent =
+    `⭐ ${achievement.reward.stars}  ·  +${achievement.reward.bonusPoints} bonus points`;
+  achievementPopup.hidden = false;
+  achievementPopup.classList.remove("achievement-popup-visible");
+  void achievementPopup.offsetWidth;
+  achievementPopup.classList.add("achievement-popup-visible");
+  achievementPopupTimer = window.setTimeout(() => {
+    achievementPopup.hidden = true;
+    showNextAchievementPopup();
+  }, 4200);
+}
+
+function dismissAchievementPopup() {
+  if (achievementPopupTimer !== undefined) {
+    window.clearTimeout(achievementPopupTimer);
+    achievementPopupTimer = undefined;
+  }
+  achievementPopup.hidden = true;
+  showNextAchievementPopup();
+}
+
+function clearAchievementPopups() {
+  achievementPopupQueue = [];
+  if (achievementPopupTimer !== undefined) {
+    window.clearTimeout(achievementPopupTimer);
+    achievementPopupTimer = undefined;
+  }
+  if (achievementPopup) {
+    achievementPopup.hidden = true;
+    achievementPopup.classList.remove("achievement-popup-visible");
+  }
 }
 
 function ensureAudioContext() {
@@ -501,6 +677,7 @@ const LEVEL_CONFIGS = [
 ];
 const LEVEL_PROGRESS_STORAGE_KEY = "hyphaeNetworkCatoptric.maxUnlockedLevel";
 const AUDIO_SETTINGS_STORAGE_KEY = "hyphaeNetworkCatoptric.audioSettings";
+const ACHIEVEMENT_PROGRESS_STORAGE_KEY = "hyphaeNetworkCatoptric.achievements";
 const MUSIC_SEQUENCE = [
   523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46,
   523.25, 659.25, 783.99, 1046.5, 880, 783.99, 659.25, 587.33
@@ -530,8 +707,74 @@ const SOUND_EFFECTS = {
     { frequency: 293.66, offset: 0.44, duration: 0.42 }
   ]
 };
+const ACHIEVEMENTS = [
+  {
+    id: "first_bloom",
+    name: "First Bloom",
+    badge: "🌱",
+    description: "Complete your first chamber.",
+    reward: { stars: 1, bonusPoints: 50 }
+  },
+  {
+    id: "network_weaver",
+    name: "Network Weaver",
+    badge: "🍄",
+    description: "Complete three different chambers.",
+    reward: { stars: 2, bonusPoints: 100 }
+  },
+  {
+    id: "heart_of_hyphae",
+    name: "Heart of Hyphae",
+    badge: "🏆",
+    description: "Complete all five different chambers.",
+    reward: { stars: 3, bonusPoints: 200 }
+  },
+  {
+    id: "energy_gatherer",
+    name: "Energy Gatherer",
+    badge: "💎",
+    description: "Restore 50 energy over your adventures.",
+    reward: { stars: 1, bonusPoints: 50 }
+  },
+  {
+    id: "energy_reservoir",
+    name: "Energy Reservoir",
+    badge: "✨",
+    description: "Restore 150 energy over your adventures.",
+    reward: { stars: 2, bonusPoints: 100 }
+  },
+  {
+    id: "perfect_prism",
+    name: "Perfect Prism",
+    badge: "🌈",
+    description: "Charge all three solar receivers in one chamber.",
+    reward: { stars: 1, bonusPoints: 75 }
+  },
+  {
+    id: "careful_cultivator",
+    name: "Careful Cultivator",
+    badge: "🌼",
+    description: "Complete a chamber with at least 80% energy.",
+    reward: { stars: 1, bonusPoints: 75 }
+  },
+  {
+    id: "quick_cap",
+    name: "Quick Cap",
+    badge: "⏱️",
+    description: "Complete a chamber with at least 60 seconds remaining.",
+    reward: { stars: 1, bonusPoints: 100 }
+  },
+  {
+    id: "score_sprout",
+    name: "Score Sprout",
+    badge: "⭐",
+    description: "Reach 500 points in a game.",
+    reward: { stars: 2, bonusPoints: 125 }
+  }
+];
 let maxUnlockedLevel = loadUnlockedLevel();
 let audioSettings = loadAudioSettings();
+let achievementProgress = loadAchievementProgress();
 let audioContext;
 let musicGain;
 let musicScheduler;
@@ -673,6 +916,32 @@ function loadUnlockedLevel() {
   return 1;
 }
 
+function loadAchievementProgress() {
+  try {
+    const savedProgress = JSON.parse(
+      window.localStorage.getItem(ACHIEVEMENT_PROGRESS_STORAGE_KEY) || "null"
+    );
+    const knownAchievementIds = new Set(ACHIEVEMENTS.map((achievement) => achievement.id));
+    const unlockedIds = Array.isArray(savedProgress?.unlockedIds)
+      ? [...new Set(savedProgress.unlockedIds.filter((id) => knownAchievementIds.has(id)))]
+      : [];
+    const completedLevels = Array.isArray(savedProgress?.completedLevels)
+      ? [...new Set(
+          savedProgress.completedLevels.filter(
+            (level) => Number.isInteger(level) && level >= 1 && level <= LEVEL_CONFIGS.length
+          )
+        )]
+      : [];
+    const totalEnergyCollected = Number.isFinite(savedProgress?.totalEnergyCollected)
+      ? Math.max(0, savedProgress.totalEnergyCollected)
+      : 0;
+    return { unlockedIds, completedLevels, totalEnergyCollected };
+  } catch (error) {
+    console.warn("Could not load achievement progress from localStorage.", error);
+    return { unlockedIds: [], completedLevels: [], totalEnergyCollected: 0 };
+  }
+}
+
 function saveUnlockedLevel() {
   try {
     window.localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, String(maxUnlockedLevel));
@@ -737,6 +1006,18 @@ function initializeGame() {
   brightnessInput = document.getElementById("brightnessInput");
   brightnessValue = document.getElementById("brightnessValue");
   settingsStatus = document.getElementById("settingsStatus");
+  achievementsButton = document.getElementById("achievementsButton");
+  achievementsOverlay = document.getElementById("achievementsOverlay");
+  achievementsBackButton = document.getElementById("achievementsBackButton");
+  achievementSummary = document.getElementById("achievementSummary");
+  achievementProgressSummary = document.getElementById("achievementProgressSummary");
+  achievementGrid = document.getElementById("achievementGrid");
+  achievementPopup = document.getElementById("achievementPopup");
+  achievementPopupBadge = document.getElementById("achievementPopupBadge");
+  achievementPopupTitle = document.getElementById("achievementPopupTitle");
+  achievementPopupDescription = document.getElementById("achievementPopupDescription");
+  achievementPopupReward = document.getElementById("achievementPopupReward");
+  achievementPopupDismiss = document.getElementById("achievementPopupDismiss");
 
   if (
     Object.values(hudElements).some((element) => !element) ||
@@ -765,7 +1046,19 @@ function initializeGame() {
     !fullscreenInput ||
     !brightnessInput ||
     !brightnessValue ||
-    !settingsStatus
+    !settingsStatus ||
+    !achievementsButton ||
+    !achievementsOverlay ||
+    !achievementsBackButton ||
+    !achievementSummary ||
+    !achievementProgressSummary ||
+    !achievementGrid ||
+    !achievementPopup ||
+    !achievementPopupBadge ||
+    !achievementPopupTitle ||
+    !achievementPopupDescription ||
+    !achievementPopupReward ||
+    !achievementPopupDismiss
   ) {
     console.error("One or more game HUD elements or control buttons were not found.");
     return;
@@ -793,9 +1086,13 @@ function initializeGame() {
   fullscreenInput.addEventListener("change", () => {
     setFullscreen(fullscreenInput.checked);
   });
+  achievementsButton.addEventListener("click", openAchievements);
+  achievementsBackButton.addEventListener("click", closeAchievements);
+  achievementPopupDismiss.addEventListener("click", dismissAchievementPopup);
   document.addEventListener("fullscreenchange", synchronizeFullscreenSetting);
   renderAudioControls();
   renderSettingsControls();
+  renderAchievements();
   synchronizeFullscreenSetting();
   initializeInputHandlers();
   renderLevelSelect();
@@ -941,6 +1238,9 @@ function updateScore(points) {
 
   gameState.score = Math.max(0, gameState.score + scoreChange);
   updateHUD();
+  if (gameState.score >= 500) {
+    awardAchievement("score_sprout");
+  }
 }
 
 // Reduce energy and end the run if no energy remains.
@@ -976,6 +1276,17 @@ function restoreEnergy(amount) {
 
   const previousEnergy = gameState.energy;
   gameState.energy = Math.max(0, Math.min(100, gameState.energy + energyGain));
+  const actualEnergyGain = gameState.energy - previousEnergy;
+  if (actualEnergyGain > 0) {
+    achievementProgress.totalEnergyCollected += actualEnergyGain;
+    if (achievementProgress.totalEnergyCollected >= 50) {
+      awardAchievement("energy_gatherer");
+    }
+    if (achievementProgress.totalEnergyCollected >= 150) {
+      awardAchievement("energy_reservoir");
+    }
+    saveAchievementProgress();
+  }
   if (Math.round(previousEnergy) !== Math.round(gameState.energy)) {
     triggerEnergyFeedback("gain");
   }
@@ -1002,6 +1313,7 @@ function completeLevel() {
   gameState.isPaused = false;
   gameState.isLevelComplete = true;
   playSoundEffect("levelComplete");
+  recordCompletedLevel();
   maxUnlockedLevel = Math.max(
     maxUnlockedLevel,
     Math.min(LEVEL_CONFIGS.length, gameState.currentLevel + 1)
@@ -1010,6 +1322,34 @@ function completeLevel() {
   renderLevelSelect();
   showLevelCompleteScreen();
   updateHUD();
+}
+
+function recordCompletedLevel() {
+  const levelNumber = gameState.currentLevel;
+  if (!achievementProgress.completedLevels.includes(levelNumber)) {
+    achievementProgress.completedLevels.push(levelNumber);
+    saveAchievementProgress();
+  }
+
+  const completedCount = achievementProgress.completedLevels.length;
+  if (completedCount >= 1) {
+    awardAchievement("first_bloom");
+  }
+  if (completedCount >= 3) {
+    awardAchievement("network_weaver");
+  }
+  if (completedCount >= LEVEL_CONFIGS.length) {
+    awardAchievement("heart_of_hyphae");
+  }
+
+  awardAchievement("perfect_prism");
+  if (gameState.energy >= 80) {
+    awardAchievement("careful_cultivator");
+  }
+  const timeLimit = LEVEL_CONFIGS[levelNumber - 1].timeLimit;
+  if (gameState.timeRemaining >= timeLimit - 60) {
+    awardAchievement("quick_cap");
+  }
 }
 
 // Load the next puzzle while keeping the score and energy earned so far.
@@ -1225,6 +1565,13 @@ function handleKeyboardInput(event) {
   if (settingsOverlay && !settingsOverlay.hidden) {
     if (event.code === "Escape") {
       closeSettings();
+    }
+    return;
+  }
+
+  if (achievementsOverlay && !achievementsOverlay.hidden) {
+    if (event.code === "Escape") {
+      closeAchievements();
     }
     return;
   }

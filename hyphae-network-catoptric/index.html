@@ -87,6 +87,7 @@
         <button id="levelSelectButton" type="button">Level Select</button>
         <button id="musicToggleButton" type="button" aria-pressed="true">Music: ON</button>
         <button id="soundToggleButton" type="button" aria-pressed="true">Sound Effects: ON</button>
+        <button id="achievementsButton" type="button" aria-haspopup="dialog" aria-controls="achievementsOverlay">Achievements</button>
         <button id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsOverlay">Settings</button>
       </nav>
 
@@ -138,6 +139,31 @@
         </div>
       </section>
     </div>
+
+    <div class="game-overlay achievements-overlay" id="achievementsOverlay" hidden>
+      <section class="level-dialog achievements-dialog" role="dialog" aria-modal="true" aria-labelledby="achievementsTitle">
+        <div class="settings-sparkle" aria-hidden="true">✦ 🏅 ✦</div>
+        <h2 id="achievementsTitle">Mycelium Milestones</h2>
+        <p>Celebrate the bright moments in your underground adventure.</p>
+        <p class="achievement-summary" id="achievementSummary"></p>
+        <p class="achievement-progress" id="achievementProgressSummary"></p>
+        <div class="achievement-grid" id="achievementGrid"></div>
+        <button class="overlay-secondary-button" id="achievementsBackButton" type="button">
+          Back to Main Menu
+        </button>
+      </section>
+    </div>
+
+    <aside class="achievement-popup" id="achievementPopup" hidden>
+      <div class="achievement-popup-badge" id="achievementPopupBadge" aria-hidden="true"></div>
+      <div class="achievement-popup-copy" role="status" aria-live="polite" aria-atomic="true">
+        <p class="achievement-popup-heading">Achievement Unlocked!</p>
+        <h2 id="achievementPopupTitle"></h2>
+        <p id="achievementPopupDescription"></p>
+        <p class="achievement-popup-reward" id="achievementPopupReward"></p>
+      </div>
+      <button class="achievement-popup-dismiss" id="achievementPopupDismiss" type="button" aria-label="Dismiss achievement notice">×</button>
+    </aside>
 
     <footer class="game-footer">
       <p>Developed with HTML5 Canvas</p>

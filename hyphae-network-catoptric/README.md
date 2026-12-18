@@ -29,8 +29,20 @@ first player interaction because browsers restrict autoplay.
 Open Settings to adjust music and sound-effect volume, screen brightness, or
 fullscreen mode. Audio and brightness choices are saved in local storage;
 fullscreen is controlled by the browser and must be enabled again after a
-reload. Reset All Progress clears unlocked levels and the current run while
-keeping these settings.
+reload. Reset All Progress clears unlocked levels, achievements, and the
+current run while keeping these settings.
+
+## Achievements
+
+Open Achievements to see locked and unlocked badges, earned stars, and energy
+and chamber-completion progress. Achievements unlock once, award bonus score,
+and are saved separately from audio and display settings.
+
+## Achievements
+
+Open Achievements to see earned badges, stars, bonus points, and progress toward
+level-completion, energy-restoration, puzzle, and score milestones. Achievement
+rewards are granted once and saved separately from audio and display settings.
 
 ## Run the project
 
