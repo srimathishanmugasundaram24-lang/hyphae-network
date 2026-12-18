@@ -2,9 +2,8 @@
 
 ## Description
 
-Hyphae Network Catoptric is a starter project for a 2D arcade game. It currently
-contains a styled HTML5 Canvas and basic JavaScript initialization; gameplay has
-not been implemented yet.
+Hyphae Network Catoptric is a 2D arcade game in which players redirect sunlight
+into solar receivers to illuminate each chamber.
 
 ## Technology stack
 
@@ -15,8 +14,15 @@ not been implemented yet.
 
 ## Game objective
 
-The objective will be defined when gameplay is designed. This starter version
-does not yet include game mechanics or a playable objective.
+Use the reflectors to guide sunlight into all three receivers before energy or
+time runs out. Completing a chamber unlocks the next level.
+
+## Audio
+
+The game generates its original background melody and sound effects with the
+Web Audio API. Use the Music and Sound Effects buttons to control them;
+preferences are saved in the browser's local storage. Audio starts after the
+first player interaction because browsers restrict autoplay.
 
 ## Run the project
 

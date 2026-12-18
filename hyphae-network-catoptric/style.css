@@ -543,6 +543,14 @@ h1 {
   background: linear-gradient(180deg, #ff9dc2, #ed6f9e);
 }
 
+#musicToggleButton {
+  background: linear-gradient(180deg, #72cde2, #4799c3);
+}
+
+#soundToggleButton {
+  background: linear-gradient(180deg, #f3bb70, #d98b4e);
+}
+
 .instructions {
   max-width: 760px;
   margin: 0 auto;
