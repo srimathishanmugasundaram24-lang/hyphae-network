@@ -14,8 +14,20 @@ let selectedReflectorIndex = 0;
 let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
 let sunbeamRays = [];
+let gameContainer;
 let levelSelectOverlay;
 let levelCompleteOverlay;
+let pauseOverlay;
+let resumePauseButton;
+let restartLevelButton;
+let pauseSettingsButton;
+let pauseMainMenuButton;
+let gameOverOverlay;
+let gameOverReason;
+let gameOverScore;
+let gameOverCompletedLevels;
+let playAgainButton;
+let gameOverMainMenuButton;
 let levelGrid;
 let levelCompleteTitle;
 let levelCompleteMessage;
@@ -234,16 +246,29 @@ function synchronizeFullscreenSetting() {
 }
 
 function openMenuPanel(panel) {
-  menuPanelReturnOverlay = !levelSelectOverlay.hidden
-    ? "levelSelect"
-    : !levelCompleteOverlay.hidden
-      ? "levelComplete"
-      : null;
+  menuPanelReturnOverlay = !pauseOverlay.hidden
+    ? "pause"
+    : !levelSelectOverlay.hidden
+      ? "levelSelect"
+      : !levelCompleteOverlay.hidden
+        ? "levelComplete"
+        : null;
   resumeAfterMenuPanel =
     gameState.isPlaying && !gameState.isPaused && menuPanelReturnOverlay === null;
   if (resumeAfterMenuPanel) {
     gameState.isPaused = true;
   }
+  const backLabel =
+    menuPanelReturnOverlay === "pause"
+      ? "Back to Pause Menu"
+      : menuPanelReturnOverlay === "levelSelect"
+        ? "Back to Level Select"
+        : menuPanelReturnOverlay === "levelComplete"
+          ? "Back to Level Complete"
+          : "Back to Main Menu";
+  settingsBackButton.textContent = backLabel;
+  achievementsBackButton.textContent = backLabel;
+  pauseOverlay.hidden = true;
   levelSelectOverlay.hidden = true;
   levelCompleteOverlay.hidden = true;
   settingsOverlay.hidden = panel !== settingsOverlay;
@@ -262,7 +287,10 @@ function openMenuPanel(panel) {
 
 function closeMenuPanel(panel, returnButton) {
   panel.hidden = true;
-  if (menuPanelReturnOverlay === "levelSelect") {
+  const returningToPause = menuPanelReturnOverlay === "pause";
+  if (returningToPause) {
+    pauseOverlay.hidden = false;
+  } else if (menuPanelReturnOverlay === "levelSelect") {
     levelSelectOverlay.hidden = false;
   } else if (menuPanelReturnOverlay === "levelComplete") {
     levelCompleteOverlay.hidden = false;
@@ -271,7 +299,11 @@ function closeMenuPanel(panel, returnButton) {
   }
   menuPanelReturnOverlay = null;
   resumeAfterMenuPanel = false;
-  returnButton.focus();
+  if (returningToPause) {
+    resumePauseButton.focus();
+  } else {
+    returnButton.focus();
+  }
   updateHUD();
 }
 
@@ -886,6 +918,7 @@ const OBSTACLE_DAMAGE_COOLDOWN = 2;
 const gameState = {
   currentLevel: 1,
   score: 0,
+  runCompletedLevels: 0,
   energy: 100,
   timeRemaining: 180,
   isPlaying: false,
@@ -980,6 +1013,18 @@ function initializeGame() {
     energyMessage: document.getElementById("energyMessage"),
     timer: document.getElementById("timer")
   };
+  gameContainer = document.getElementById("gameContainer");
+  pauseOverlay = document.getElementById("pauseOverlay");
+  resumePauseButton = document.getElementById("resumePauseButton");
+  restartLevelButton = document.getElementById("restartLevelButton");
+  pauseSettingsButton = document.getElementById("pauseSettingsButton");
+  pauseMainMenuButton = document.getElementById("pauseMainMenuButton");
+  gameOverOverlay = document.getElementById("gameOverOverlay");
+  gameOverReason = document.getElementById("gameOverReason");
+  gameOverScore = document.getElementById("gameOverScore");
+  gameOverCompletedLevels = document.getElementById("gameOverCompletedLevels");
+  playAgainButton = document.getElementById("playAgainButton");
+  gameOverMainMenuButton = document.getElementById("gameOverMainMenuButton");
   startButton = document.getElementById("startGameButton");
   pauseButton = document.getElementById("pauseButton");
   restartButton = document.getElementById("restartButton");
@@ -1021,6 +1066,18 @@ function initializeGame() {
 
   if (
     Object.values(hudElements).some((element) => !element) ||
+    !gameContainer ||
+    !pauseOverlay ||
+    !resumePauseButton ||
+    !restartLevelButton ||
+    !pauseSettingsButton ||
+    !pauseMainMenuButton ||
+    !gameOverOverlay ||
+    !gameOverReason ||
+    !gameOverScore ||
+    !gameOverCompletedLevels ||
+    !playAgainButton ||
+    !gameOverMainMenuButton ||
     !startButton ||
     !pauseButton ||
     !restartButton ||
@@ -1077,6 +1134,12 @@ function initializeGame() {
   closeLevelSelectButton.addEventListener("click", closeLevelSelect);
   nextLevelButton.addEventListener("click", advanceFromLevelComplete);
   levelCompleteSelectButton.addEventListener("click", openLevelSelect);
+  resumePauseButton.addEventListener("click", resumeGame);
+  restartLevelButton.addEventListener("click", restartCurrentLevel);
+  pauseSettingsButton.addEventListener("click", openSettings);
+  pauseMainMenuButton.addEventListener("click", returnToMainMenu);
+  playAgainButton.addEventListener("click", restartGame);
+  gameOverMainMenuButton.addEventListener("click", returnToMainMenu);
   settingsButton.addEventListener("click", openSettings);
   settingsBackButton.addEventListener("click", closeSettings);
   resetProgressButton.addEventListener("click", resetGameProgress);
@@ -1112,6 +1175,7 @@ function initializeNewGame(levelNumber = 1) {
   Object.assign(gameState, {
     currentLevel: levelNumber,
     score: 0,
+    runCompletedLevels: 0,
     energy: 100,
     timeRemaining: LEVEL_CONFIGS[levelNumber - 1].timeLimit,
     isPlaying: false,
@@ -1136,6 +1200,12 @@ function initializeNewGame(levelNumber = 1) {
   }
   if (levelCompleteOverlay) {
     levelCompleteOverlay.hidden = true;
+  }
+  if (pauseOverlay) {
+    pauseOverlay.hidden = true;
+  }
+  if (gameOverOverlay) {
+    gameOverOverlay.hidden = true;
   }
   updateHUD();
 }
@@ -1193,7 +1263,7 @@ function startGame() {
   updateHUD();
 }
 
-// Pause active gameplay. Pressing the same button again resumes the game.
+// Pause active gameplay and show the pause menu. The same control resumes it.
 function pauseGame() {
   if (
     !gameState.isPlaying ||
@@ -1210,6 +1280,8 @@ function pauseGame() {
   }
 
   gameState.isPaused = true;
+  pauseOverlay.hidden = false;
+  resumePauseButton.focus();
   updateHUD();
 }
 
@@ -1220,13 +1292,40 @@ function resumeGame() {
   }
 
   gameState.isPaused = false;
+  pauseOverlay.hidden = true;
   updateHUD();
+  pauseButton.focus();
 }
 
 // Reset the game and start again from level one.
 function restartGame() {
   initializeNewGame();
+  startButton.focus();
   startGame();
+}
+
+function restartCurrentLevel() {
+  if (!gameState.isPlaying || gameState.isGameOver) {
+    return;
+  }
+
+  const levelNumber = gameState.currentLevel;
+  applyLevelLayout(levelNumber);
+  gameState.timeRemaining = LEVEL_CONFIGS[levelNumber - 1].timeLimit;
+  gameState.isPlaying = true;
+  gameState.isPaused = false;
+  gameState.isLevelComplete = false;
+  gameState.endMessage = "";
+  pauseOverlay.hidden = true;
+  levelSelectOverlay.hidden = true;
+  levelCompleteOverlay.hidden = true;
+  updateHUD();
+  pauseButton.focus();
+}
+
+function returnToMainMenu() {
+  initializeNewGame(1);
+  startButton.focus();
 }
 
 // Add points to the score and keep the displayed score from going below zero.
@@ -1295,10 +1394,17 @@ function restoreEnergy(amount) {
 
 // Stop active play and display why the run ended.
 function endGame(message) {
+  if (gameState.isGameOver) {
+    return;
+  }
+
   gameState.isPlaying = false;
   gameState.isPaused = false;
   gameState.isGameOver = true;
   gameState.endMessage = message;
+  pauseOverlay.hidden = true;
+  gameOverOverlay.hidden = false;
+  playAgainButton.focus();
   playSoundEffect("gameOver");
   updateHUD();
 }
@@ -1312,6 +1418,7 @@ function completeLevel() {
   gameState.isPlaying = false;
   gameState.isPaused = false;
   gameState.isLevelComplete = true;
+  gameState.runCompletedLevels += 1;
   playSoundEffect("levelComplete");
   recordCompletedLevel();
   maxUnlockedLevel = Math.max(
@@ -1466,6 +1573,7 @@ function updateHUD() {
     return;
   }
 
+  gameContainer.classList.toggle("game-paused", gameState.isPaused || gameState.isGameOver);
   hudElements.currentLevel.textContent = String(gameState.currentLevel);
   hudElements.score.textContent = String(gameState.score);
   const energyPercent = Math.round(gameState.energy);
@@ -1488,6 +1596,11 @@ function updateHUD() {
       : "";
   hudElements.timer.textContent = formatTime(gameState.timeRemaining);
   pauseButton.textContent = gameState.isPaused ? "Resume" : "Pause";
+  gameOverReason.textContent = gameState.endMessage || "The chamber ran out of energy.";
+  gameOverScore.textContent = String(gameState.score);
+  const completedLevels = gameState.runCompletedLevels;
+  gameOverCompletedLevels.textContent =
+    `${completedLevels} ${completedLevels === 1 ? "chamber" : "chambers"} completed`;
 }
 
 function triggerEnergyFeedback(direction) {
@@ -1532,6 +1645,10 @@ function resizeCanvas() {
 
 // Update the intro animation and average frame rate once per second.
 function update(deltaTime, timestamp) {
+  if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) {
+    return;
+  }
+
   gameState.elapsedTime += deltaTime;
   gameState.lightPulse = Math.sin(gameState.elapsedTime * 2.2);
   trackGameTimer(deltaTime);
@@ -1562,6 +1679,17 @@ function initializeInputHandlers() {
 }
 
 function handleKeyboardInput(event) {
+  if (pauseOverlay && !pauseOverlay.hidden) {
+    if (event.code === "Escape") {
+      resumeGame();
+    }
+    return;
+  }
+
+  if (gameOverOverlay && !gameOverOverlay.hidden) {
+    return;
+  }
+
   if (settingsOverlay && !settingsOverlay.hidden) {
     if (event.code === "Escape") {
       closeSettings();
@@ -1588,6 +1716,18 @@ function handleKeyboardInput(event) {
     target instanceof Element &&
     target.closest("input, textarea, select, [contenteditable='true']")
   ) {
+    return;
+  }
+
+  if (event.code === "Escape") {
+    if (!event.repeat && gameState.isPlaying && !gameState.isGameOver && !gameState.isLevelComplete) {
+      event.preventDefault();
+      if (gameState.isPaused) {
+        resumeGame();
+      } else {
+        pauseGame();
+      }
+    }
     return;
   }
 
@@ -3273,29 +3413,9 @@ function drawFpsCounter() {
   context.restore();
 }
 
-// Show a clear message when the player is paused, finished, or not yet started.
+// Show a clear prompt while the player is on the opening screen.
 function drawGameStatus() {
-  if (gameState.isLevelComplete) {
-    return;
-  }
-
-  let title = "";
-  let message = "";
-
-  if (gameState.isGameOver) {
-    title = "GAME OVER";
-    message = `${gameState.endMessage}  |  Press Restart to play again`;
-  } else if (gameState.isLevelComplete) {
-    title = "LEVEL COMPLETE";
-    message = "Advance to the next level to continue";
-  } else if (gameState.isPaused) {
-    title = "PAUSED";
-    message = "Press Resume to continue";
-  } else if (!gameState.isPlaying) {
-    message = "PRESS START TO BEGIN";
-  }
-
-  if (!title && !message) {
+  if (gameState.isPlaying || gameState.isLevelComplete || gameState.isPaused || gameState.isGameOver) {
     return;
   }
 
@@ -3313,23 +3433,19 @@ function drawGameStatus() {
   context.stroke();
   context.textAlign = "center";
   context.textBaseline = "middle";
-
-  if (title) {
-    context.shadowColor = "#4b357c";
-    context.shadowBlur = 10;
-    context.lineWidth = 6;
-    context.lineJoin = "round";
-    context.strokeStyle = "#55427d";
-    context.fillStyle = "#fff49a";
-    context.font = "900 38px 'Trebuchet MS', 'Comic Sans MS', sans-serif";
-    context.strokeText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
-    context.fillText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
-  }
-
+  context.shadowColor = "#4b357c";
+  context.shadowBlur = 10;
+  context.lineWidth = 6;
+  context.lineJoin = "round";
+  context.strokeStyle = "#55427d";
+  context.fillStyle = "#fff49a";
+  context.font = "900 38px 'Trebuchet MS', 'Comic Sans MS', sans-serif";
+  context.strokeText("READY TO GLOW?", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
+  context.fillText("READY TO GLOW?", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20);
   context.shadowBlur = 0;
   context.fillStyle = "#ffffff";
   context.font = "bold 17px 'Trebuchet MS', Arial, sans-serif";
-  context.fillText(message, GAME_WIDTH / 2, title ? GAME_HEIGHT / 2 + 31 : 350);
+  context.fillText("PRESS START TO BEGIN", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 31);
   context.restore();
 }
 
