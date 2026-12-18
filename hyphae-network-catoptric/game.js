@@ -16,6 +16,10 @@ let selectedReflectorIndex = 0;
 let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
 let sunbeamRays = [];
+let powerUpItems = [];
+let powerUpParticles = [];
+let powerUpMessageTimer = 0;
+let activePowerUpHudSignature = null;
 let gameContainer;
 let levelSelectOverlay;
 let levelCompleteOverlay;
@@ -78,6 +82,8 @@ let leaderboardList;
 let leaderboardEmpty;
 let clearLeaderboardButton;
 let leaderboardBackButton;
+let activePowerUpsList;
+let powerUpAnnouncement;
 let achievementPopup;
 let achievementPopupBadge;
 let achievementPopupTitle;
@@ -748,6 +754,10 @@ const LEVEL_CONFIGS = [
     name: "Lumen Hollow",
     timeLimit: 180,
     receiverChargeDuration: 1.6,
+    powerUps: [
+      { x: 145, y: 190, type: "energyBoost" },
+      { x: 865, y: 420, type: "lightAmplifier" }
+    ],
     reflectors: [
       { x: 275, y: 365, angle: -0.45 },
       { x: 725, y: 365, angle: 0.45 },
@@ -761,6 +771,10 @@ const LEVEL_CONFIGS = [
     name: "Mushroom Maze",
     timeLimit: 170,
     receiverChargeDuration: 1.8,
+    powerUps: [
+      { x: 145, y: 185, type: "timeFreeze" },
+      { x: 860, y: 430, type: "shield" }
+    ],
     reflectors: [
       { x: 250, y: 340, angle: -0.6 },
       { x: 745, y: 350, angle: 0.55 },
@@ -774,6 +788,10 @@ const LEVEL_CONFIGS = [
     name: "Crystal Crossing",
     timeLimit: 160,
     receiverChargeDuration: 2,
+    powerUps: [
+      { x: 150, y: 430, type: "energyBoost" },
+      { x: 860, y: 180, type: "timeFreeze" }
+    ],
     reflectors: [
       { x: 300, y: 345, angle: -0.25 },
       { x: 705, y: 390, angle: 0.7 },
@@ -787,6 +805,10 @@ const LEVEL_CONFIGS = [
     name: "Sporewild Depths",
     timeLimit: 150,
     receiverChargeDuration: 2.2,
+    powerUps: [
+      { x: 145, y: 185, type: "lightAmplifier" },
+      { x: 860, y: 425, type: "shield" }
+    ],
     reflectors: [
       { x: 235, y: 385, angle: -0.85 },
       { x: 760, y: 325, angle: 0.35 },
@@ -800,6 +822,10 @@ const LEVEL_CONFIGS = [
     name: "Heart of the Network",
     timeLimit: 140,
     receiverChargeDuration: 2.4,
+    powerUps: [
+      { x: 150, y: 190, type: "energyBoost" },
+      { x: 860, y: 420, type: "shield" }
+    ],
     reflectors: [
       { x: 320, y: 350, angle: -0.2 },
       { x: 685, y: 370, angle: 0.85 },
@@ -807,6 +833,74 @@ const LEVEL_CONFIGS = [
     ],
     obstaclePositions: [
       [355, 260], [465, 205], [410, 165], [630, 245], [755, 250], [800, 280], [570, 190]
+    ]
+  }
+];
+const POWER_UP_DEFINITIONS = {
+  energyBoost: { name: "Energy Boost", symbol: "✚", color: "#53dca3", duration: 0 },
+  lightAmplifier: { name: "Light Amplifier", symbol: "☀", color: "#ffd15f", duration: 12 },
+  timeFreeze: { name: "Time Freeze", symbol: "❄", color: "#66d9ff", duration: 8 },
+  shield: { name: "Shield", symbol: "⬡", color: "#c184ff", duration: 10 }
+};
+const ACTIVE_POWER_UP_TYPES = ["lightAmplifier", "timeFreeze", "shield"];
+const activePowerUps = { lightAmplifier: 0, timeFreeze: 0, shield: 0 };
+const POWER_UP_PICKUP_RADIUS = 50;
+const ENERGY_BOOST_AMOUNT = 20;
+const POWER_UP_MESSAGE_DURATION = 3;
+const LEVEL_ENVIRONMENTS = [
+  {
+    sky: ["#4da9db", "#8de9db", "#b8f1b1"],
+    ceiling: ["#384b82", "#5666a0"],
+    farHill: ["#5bc89b", "#339879"],
+    ground: ["#49bd75", "#25845d"],
+    groundEdge: "#b5f27d",
+    mushrooms: [
+      ["#ff79b8", "#ff8dcc"], ["#ffd35f", "#fff18a"], ["#a978f5", "#c5a0ff"],
+      ["#54d8e6", "#9ffff1"], ["#ff8d72", "#ffd080"]
+    ]
+  },
+  {
+    sky: ["#496fc9", "#9a9ceb", "#f3c6e8"],
+    ceiling: ["#352f72", "#645eaa"],
+    farHill: ["#6992ca", "#4f6da9"],
+    ground: ["#796dc1", "#4c478e"],
+    groundEdge: "#c7a6ff",
+    mushrooms: [
+      ["#65d6dc", "#a4f6ff"], ["#f59aba", "#ffd0dd"], ["#b2a1ff", "#d9d2ff"],
+      ["#ffce72", "#fff0a8"], ["#71c6ff", "#b7e7ff"]
+    ]
+  },
+  {
+    sky: ["#236d9e", "#55c4d2", "#b4edcf"],
+    ceiling: ["#20375f", "#385d83"],
+    farHill: ["#64baa8", "#378a83"],
+    ground: ["#347c83", "#245b70"],
+    groundEdge: "#9bedc4",
+    mushrooms: [
+      ["#ff9b73", "#ffd19b"], ["#5fd7be", "#a8ffe1"], ["#d18bff", "#e7c7ff"],
+      ["#73c9ff", "#b5eaff"], ["#ff8eb2", "#ffd1e1"]
+    ]
+  },
+  {
+    sky: ["#375d81", "#6d9e8d", "#d3c683"],
+    ceiling: ["#303f6e", "#4f6481"],
+    farHill: ["#52a47e", "#348566"],
+    ground: ["#427d5d", "#225849"],
+    groundEdge: "#c8ed76",
+    mushrooms: [
+      ["#f487b4", "#ffc4d8"], ["#f3bf62", "#ffed9b"], ["#a681e8", "#d5baff"],
+      ["#70d6b1", "#b7ffda"], ["#ff9a70", "#ffd09c"]
+    ]
+  },
+  {
+    sky: ["#564384", "#9b76bb", "#f4bca7"],
+    ceiling: ["#352e63", "#604878"],
+    farHill: ["#9174ad", "#5d6386"],
+    ground: ["#7b5d87", "#423b69"],
+    groundEdge: "#e8a7b6",
+    mushrooms: [
+      ["#ff87c1", "#ffc4e1"], ["#ffd36a", "#fff0aa"], ["#9b8cff", "#d0c6ff"],
+      ["#67dfd0", "#b5fff0"], ["#ff9d8b", "#ffd2ba"]
     ]
   }
 ];
@@ -825,6 +919,11 @@ const MUSIC_NOTE_DURATION = 0.42;
 const SOUND_EFFECTS = {
   reflectorSelect: [{ frequency: 660, offset: 0, duration: 0.1 }],
   reflectorRotate: [{ frequency: 440, offset: 0, duration: 0.07 }],
+  powerUpCollect: [
+    { frequency: 659.25, offset: 0, duration: 0.12 },
+    { frequency: 880, offset: 0.08, duration: 0.14 },
+    { frequency: 1174.66, offset: 0.16, duration: 0.2 }
+  ],
   receiver: [
     { frequency: 659.25, offset: 0, duration: 0.18 },
     { frequency: 880, offset: 0.07, duration: 0.2 },
@@ -1395,8 +1494,6 @@ function initializeGame() {
   restartButton = document.getElementById("restartButton");
   touchRotateLeftButton = document.getElementById("touchRotateLeftButton");
   touchRotateRightButton = document.getElementById("touchRotateRightButton");
-  touchRotateLeftButton = document.getElementById("touchRotateLeftButton");
-  touchRotateRightButton = document.getElementById("touchRotateRightButton");
   musicToggleButton = document.getElementById("musicToggleButton");
   soundToggleButton = document.getElementById("soundToggleButton");
   levelSelectButton = document.getElementById("levelSelectButton");
@@ -1448,6 +1545,8 @@ function initializeGame() {
   leaderboardEmpty = document.getElementById("leaderboardEmpty");
   clearLeaderboardButton = document.getElementById("clearLeaderboardButton");
   leaderboardBackButton = document.getElementById("leaderboardBackButton");
+  activePowerUpsList = document.getElementById("activePowerUpsList");
+  powerUpAnnouncement = document.getElementById("powerUpAnnouncement");
   achievementPopup = document.getElementById("achievementPopup");
   achievementPopupBadge = document.getElementById("achievementPopupBadge");
   achievementPopupTitle = document.getElementById("achievementPopupTitle");
@@ -1473,8 +1572,6 @@ function initializeGame() {
     !startButton ||
     !pauseButton ||
     !restartButton ||
-    !touchRotateLeftButton ||
-    !touchRotateRightButton ||
     !touchRotateLeftButton ||
     !touchRotateRightButton ||
     !musicToggleButton ||
@@ -1526,6 +1623,8 @@ function initializeGame() {
     !leaderboardEmpty ||
     !clearLeaderboardButton ||
     !leaderboardBackButton ||
+    !activePowerUpsList ||
+    !powerUpAnnouncement ||
     !achievementPopup ||
     !achievementPopupBadge ||
     !achievementPopupTitle ||
@@ -1544,8 +1643,6 @@ function initializeGame() {
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", pauseGame);
   restartButton.addEventListener("click", restartGame);
-  touchRotateLeftButton.addEventListener("click", () => rotateSelectedReflector(-1));
-  touchRotateRightButton.addEventListener("click", () => rotateSelectedReflector(1));
   touchRotateLeftButton.addEventListener("click", () => rotateSelectedReflector(-1));
   touchRotateRightButton.addEventListener("click", () => rotateSelectedReflector(1));
   musicToggleButton.addEventListener("click", toggleMusic);
@@ -1673,6 +1770,17 @@ function applyLevelLayout(levelNumber) {
   selectedReflectorIndex = 0;
   activePointerId = null;
   sunbeamRays = [];
+  powerUpItems = level.powerUps.map((powerUp) => ({ ...powerUp, collected: false }));
+  powerUpParticles = [];
+  powerUpMessageTimer = 0;
+  activePowerUpHudSignature = null;
+  ACTIVE_POWER_UP_TYPES.forEach((type) => {
+    activePowerUps[type] = 0;
+  });
+  if (powerUpAnnouncement) {
+    powerUpAnnouncement.textContent = "Drag a reflector through a glowing pickup.";
+  }
+  updatePowerUpHud();
   gameState.elapsedTime = 0;
   gameState.sunlightTargetLit = false;
   gameState.sunlightEnergyElapsed = 0;
@@ -2042,6 +2150,7 @@ function updateHUD() {
   const completedLevels = gameState.runCompletedLevels;
   gameOverCompletedLevels.textContent =
     `${completedLevels} ${completedLevels === 1 ? "chamber" : "chambers"} completed`;
+  updatePowerUpHud();
 }
 
 function triggerEnergyFeedback(direction) {
@@ -2106,6 +2215,152 @@ function resizeCanvas() {
   context.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 }
 
+function updatePowerUpTimers(deltaTime) {
+  if (gameState.isPlaying && !gameState.isPaused) {
+    ACTIVE_POWER_UP_TYPES.forEach((type) => {
+      const previousTime = activePowerUps[type];
+      if (previousTime <= 0) {
+        return;
+      }
+
+      activePowerUps[type] = Math.max(0, previousTime - deltaTime);
+      if (activePowerUps[type] === 0) {
+        announcePowerUp(`${POWER_UP_DEFINITIONS[type].name} has worn off.`);
+      }
+    });
+  }
+
+  powerUpParticles = powerUpParticles.filter((particle) => {
+    particle.life = Math.max(0, particle.life - deltaTime);
+    particle.x += particle.velocityX * deltaTime;
+    particle.y += particle.velocityY * deltaTime;
+    particle.velocityY += 24 * deltaTime;
+    return particle.life > 0;
+  });
+
+  if (powerUpMessageTimer > 0) {
+    powerUpMessageTimer = Math.max(0, powerUpMessageTimer - deltaTime);
+    if (powerUpMessageTimer === 0 && powerUpAnnouncement) {
+      powerUpAnnouncement.textContent = "Drag a reflector through a glowing pickup.";
+    }
+  }
+  updatePowerUpHud();
+}
+
+function updatePowerUpPickups() {
+  if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
+    return;
+  }
+
+  powerUpItems.forEach((powerUp) => {
+    if (powerUp.collected) {
+      return;
+    }
+
+    const collector = reflectors.find(
+      (reflector) =>
+        Math.hypot(reflector.x - powerUp.x, reflector.y - powerUp.y) <=
+        POWER_UP_PICKUP_RADIUS
+    );
+    if (!collector) {
+      return;
+    }
+
+    powerUp.collected = true;
+    spawnPowerUpParticles(powerUp.x, powerUp.y, POWER_UP_DEFINITIONS[powerUp.type].color);
+    activatePowerUp(powerUp);
+  });
+}
+
+function activatePowerUp(powerUp) {
+  const definition = POWER_UP_DEFINITIONS[powerUp.type];
+  if (!definition) {
+    return;
+  }
+
+  playSoundEffect("powerUpCollect");
+  if (powerUp.type === "energyBoost") {
+    const previousEnergy = gameState.energy;
+    restoreEnergy(ENERGY_BOOST_AMOUNT);
+    const energyRestored = Math.round(gameState.energy - previousEnergy);
+    announcePowerUp(
+      energyRestored > 0
+        ? `Energy Boost! +${energyRestored}% energy.`
+        : "Energy Boost found, but your energy is already full."
+    );
+  } else {
+    activePowerUps[powerUp.type] = Math.min(
+      definition.duration * 1.5,
+      activePowerUps[powerUp.type] + definition.duration
+    );
+    announcePowerUp(`${definition.name} active for ${definition.duration} seconds.`);
+  }
+  updatePowerUpHud();
+}
+
+function announcePowerUp(message) {
+  if (!powerUpAnnouncement) {
+    return;
+  }
+  powerUpAnnouncement.textContent = message;
+  powerUpMessageTimer = POWER_UP_MESSAGE_DURATION;
+}
+
+function spawnPowerUpParticles(x, y, color) {
+  const particleCount = 10;
+  for (let index = 0; index < particleCount; index += 1) {
+    const angle = (Math.PI * 2 * index) / particleCount;
+    const speed = 34 + (index % 3) * 13;
+    powerUpParticles.push({
+      x,
+      y,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      life: 0.62,
+      maxLife: 0.62,
+      size: 2 + (index % 3),
+      color
+    });
+  }
+}
+
+function updatePowerUpHud() {
+  if (!activePowerUpsList) {
+    return;
+  }
+
+  const activeTypes = ACTIVE_POWER_UP_TYPES.filter((type) => activePowerUps[type] > 0);
+  const signature =
+    activeTypes
+      .map((type) => `${type}:${Math.ceil(activePowerUps[type])}`)
+      .join("|") || "none";
+  if (signature === activePowerUpHudSignature) {
+    return;
+  }
+
+  activePowerUpHudSignature = signature;
+  activePowerUpsList.replaceChildren();
+  if (activeTypes.length === 0) {
+    const emptyState = document.createElement("li");
+    emptyState.className = "power-up-empty";
+    emptyState.textContent = "No active abilities";
+    activePowerUpsList.appendChild(emptyState);
+    return;
+  }
+
+  activeTypes.forEach((type) => {
+    const definition = POWER_UP_DEFINITIONS[type];
+    const item = document.createElement("li");
+    item.textContent =
+      `${definition.symbol} ${definition.name} ${Math.ceil(activePowerUps[type])}s`;
+    item.setAttribute(
+      "aria-label",
+      `${definition.name}, ${Math.ceil(activePowerUps[type])} seconds remaining`
+    );
+    activePowerUpsList.appendChild(item);
+  });
+}
+
 // Update the intro animation and average frame rate once per second.
 function update(deltaTime, timestamp) {
   if (gameState.isPaused || gameState.isGameOver || gameState.isLevelComplete) {
@@ -2115,7 +2370,9 @@ function update(deltaTime, timestamp) {
   gameState.elapsedTime += deltaTime;
   gameState.lightPulse = Math.sin(gameState.elapsedTime * 2.2);
   trackGameTimer(deltaTime);
+  updatePowerUpTimers(deltaTime);
   updateReflectors(deltaTime);
+  updatePowerUpPickups();
   updateSunlight(deltaTime);
   gameState.fpsFrames += 1;
 
@@ -2462,6 +2719,7 @@ function updateObstacleCollisionEffects(deltaTime) {
       if (
         obstacle.dangerous &&
         canDamage &&
+        activePowerUps.shield <= 0 &&
         !gameState.isGameOver &&
         obstacle.isHit &&
         !wasHit &&
@@ -2476,6 +2734,16 @@ function updateObstacleCollisionEffects(deltaTime) {
           obstacle.type === "sporeTrap"
             ? `SPORE TRAP! ENERGY -${damageAmount}`
             : `DANGER! ENERGY -${damageAmount}`;
+      }
+      if (
+        obstacle.dangerous &&
+        canDamage &&
+        activePowerUps.shield > 0 &&
+        obstacle.isHit &&
+        !wasHit
+      ) {
+        gameState.obstacleWarningTimer = 1.2;
+        gameState.obstacleWarningMessage = "SHIELD BLOCKED THE IMPACT!";
       }
     }
     obstacle.wasHit = canDamage && obstacle.isHit;
@@ -2495,10 +2763,12 @@ function updateSolarReceivers(deltaTime) {
       return;
     }
 
+    const chargeMultiplier = activePowerUps.lightAmplifier > 0 ? 1.5 : 1;
     receiver.charge = Math.min(
       1,
       receiver.charge +
-        deltaTime / LEVEL_CONFIGS[gameState.currentLevel - 1].receiverChargeDuration
+        (deltaTime * chargeMultiplier) /
+          LEVEL_CONFIGS[gameState.currentLevel - 1].receiverChargeDuration
     );
     if (receiver.charge === 1) {
       receiver.activated = true;
@@ -2760,7 +3030,12 @@ function getRayCanvasExitDistance(origin, direction) {
 
 // Decrease the timer only during active, unpaused gameplay.
 function trackGameTimer(deltaTime) {
-  if (!gameState.isPlaying || gameState.isPaused || gameState.isGameOver) {
+  if (
+    !gameState.isPlaying ||
+    gameState.isPaused ||
+    gameState.isGameOver ||
+    activePowerUps.timeFreeze > 0
+  ) {
     return;
   }
 
@@ -2780,6 +3055,8 @@ function draw() {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawSunlightHazards();
+  drawPowerUps();
+  drawPowerUpParticles();
   drawGlowingLight();
   drawSunbeams();
   drawReflectors();
@@ -2792,11 +3069,107 @@ function draw() {
   drawGameStatus();
 }
 
+function drawPowerUps() {
+  powerUpItems.forEach((powerUp) => {
+    if (powerUp.collected) {
+      return;
+    }
+
+    const definition = POWER_UP_DEFINITIONS[powerUp.type];
+    const pulse = (Math.sin(gameState.elapsedTime * 4 + powerUp.x) + 1) * 0.5;
+    const radius = 17 + pulse * 2.5;
+    context.save();
+    const glow = context.createRadialGradient(
+      powerUp.x,
+      powerUp.y,
+      2,
+      powerUp.x,
+      powerUp.y,
+      radius * 2.2
+    );
+    glow.addColorStop(0, `${definition.color}a8`);
+    glow.addColorStop(1, `${definition.color}00`);
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(powerUp.x, powerUp.y, radius * 2.2, 0, Math.PI * 2);
+    context.fill();
+
+    context.beginPath();
+    context.arc(powerUp.x, powerUp.y, radius + 5, gameState.elapsedTime, gameState.elapsedTime + Math.PI * 1.65);
+    context.strokeStyle = `${definition.color}dd`;
+    context.lineWidth = 2;
+    context.setLineDash([5, 4]);
+    context.stroke();
+    context.setLineDash([]);
+
+    const orb = context.createRadialGradient(
+      powerUp.x - radius * 0.35,
+      powerUp.y - radius * 0.4,
+      1,
+      powerUp.x,
+      powerUp.y,
+      radius
+    );
+    orb.addColorStop(0, "#ffffff");
+    orb.addColorStop(0.35, definition.color);
+    orb.addColorStop(1, "#7656a7");
+    context.beginPath();
+    context.arc(powerUp.x, powerUp.y, radius, 0, Math.PI * 2);
+    context.fillStyle = orb;
+    context.strokeStyle = "#fff";
+    context.lineWidth = 2;
+    context.shadowColor = definition.color;
+    context.shadowBlur = 18;
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+    context.fillStyle = "#fff";
+    context.font = "bold 19px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(definition.symbol, powerUp.x, powerUp.y + 1);
+
+    drawRoundedRect(powerUp.x - 47, powerUp.y + 24, 94, 18, 8);
+    context.fillStyle = "rgba(45, 54, 91, 0.84)";
+    context.fill();
+    context.fillStyle = "#fff";
+    context.font = "bold 10px 'Trebuchet MS', Arial, sans-serif";
+    context.fillText(definition.name, powerUp.x, powerUp.y + 33);
+    context.restore();
+  });
+}
+
+function drawPowerUpParticles() {
+  powerUpParticles.forEach((particle) => {
+    context.save();
+    context.globalAlpha = particle.life / particle.maxLife;
+    context.fillStyle = particle.color;
+    context.shadowColor = particle.color;
+    context.shadowBlur = 12;
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
 function drawReflectors() {
   reflectors.forEach((reflector, index) => {
     const isSelected = index === selectedReflectorIndex;
     context.save();
     context.translate(reflector.x, reflector.y);
+
+    if (activePowerUps.shield > 0) {
+      const shieldPulse = (Math.sin(gameState.elapsedTime * 5 + index) + 1) * 0.5;
+      context.beginPath();
+      context.arc(0, 0, 48 + shieldPulse * 3, 0, Math.PI * 2);
+      context.strokeStyle = `rgba(132, 225, 255, ${0.55 + shieldPulse * 0.3})`;
+      context.lineWidth = 3;
+      context.shadowColor = "#8eeeff";
+      context.shadowBlur = 12;
+      context.stroke();
+      context.shadowBlur = 0;
+    }
 
     if (isSelected) {
       context.beginPath();
@@ -2924,10 +3297,11 @@ function drawSelectedReflectorStatus() {
 
 // Paint a bright cavern sky, rolling forest floor, and floating spores.
 function drawBackground() {
+  const environment = LEVEL_ENVIRONMENTS[gameState.currentLevel - 1] || LEVEL_ENVIRONMENTS[0];
   const sky = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
-  sky.addColorStop(0, "#4da9db");
-  sky.addColorStop(0.48, "#8de9db");
-  sky.addColorStop(1, "#b8f1b1");
+  sky.addColorStop(0, environment.sky[0]);
+  sky.addColorStop(0.48, environment.sky[1]);
+  sky.addColorStop(1, environment.sky[2]);
   context.fillStyle = sky;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -2948,8 +3322,8 @@ function drawBackground() {
   context.bezierCurveTo(225, 105, 121, 51, 0, 92);
   context.closePath();
   const caveCeiling = context.createLinearGradient(0, 0, 0, 100);
-  caveCeiling.addColorStop(0, "#384b82");
-  caveCeiling.addColorStop(1, "#5666a0");
+  caveCeiling.addColorStop(0, environment.ceiling[0]);
+  caveCeiling.addColorStop(1, environment.ceiling[1]);
   context.fillStyle = caveCeiling;
   context.fill();
   context.strokeStyle = "rgba(191, 170, 255, 0.72)";
@@ -2958,8 +3332,8 @@ function drawBackground() {
   context.restore();
 
   const farHill = context.createLinearGradient(0, 330, 0, 510);
-  farHill.addColorStop(0, "#5bc89b");
-  farHill.addColorStop(1, "#339879");
+  farHill.addColorStop(0, environment.farHill[0]);
+  farHill.addColorStop(1, environment.farHill[1]);
   context.fillStyle = farHill;
   context.beginPath();
   context.moveTo(0, 425);
@@ -2972,8 +3346,8 @@ function drawBackground() {
   context.fill();
 
   const ground = context.createLinearGradient(0, 470, 0, GAME_HEIGHT);
-  ground.addColorStop(0, "#49bd75");
-  ground.addColorStop(1, "#25845d");
+  ground.addColorStop(0, environment.ground[0]);
+  ground.addColorStop(1, environment.ground[1]);
   context.fillStyle = ground;
   context.beginPath();
   context.moveTo(0, 482);
@@ -2984,15 +3358,15 @@ function drawBackground() {
   context.lineTo(0, GAME_HEIGHT);
   context.closePath();
   context.fill();
-  context.strokeStyle = "#b5f27d";
+  context.strokeStyle = environment.groundEdge;
   context.lineWidth = 7;
   context.stroke();
 
-  drawForestDetails();
+  drawForestDetails(environment);
   drawHyphaeNetwork();
 }
 
-function drawForestDetails() {
+function drawForestDetails(environment) {
   const spores = [
     [78, 152, 4], [188, 118, 3], [323, 164, 4], [438, 112, 3],
     [606, 151, 4], [737, 123, 3], [882, 169, 4], [947, 224, 3],
@@ -3017,11 +3391,13 @@ function drawForestDetails() {
   drawPebble(784, 518, 1.2, "#94b2cd");
   drawPebble(819, 526, 0.75, "#c2a9d8");
 
-  drawMushroom(74, 512, 92, "#ff79b8", "#ff8dcc");
-  drawMushroom(160, 527, 57, "#ffd35f", "#fff18a");
-  drawMushroom(909, 516, 94, "#a978f5", "#c5a0ff");
-  drawMushroom(832, 530, 61, "#54d8e6", "#9ffff1");
-  drawMushroom(429, 570, 43, "#ff8d72", "#ffd080");
+  const mushroomLocations = [
+    [74, 512, 92], [160, 527, 57], [909, 516, 94], [832, 530, 61], [429, 570, 43]
+  ];
+  mushroomLocations.forEach(([x, baseY, size], index) => {
+    const [capColor, glowColor] = environment.mushrooms[index];
+    drawMushroom(x, baseY, size, capColor, glowColor);
+  });
 
   drawPlant(25, 532, 1.05, "#8af078");
   drawPlant(250, 541, 0.82, "#7be99b");
@@ -3207,6 +3583,7 @@ function drawGlowingLight() {
 }
 
 function drawSunbeams() {
+  const amplification = activePowerUps.lightAmplifier > 0 ? 1.5 : 1;
   sunbeamRays.forEach((ray, rayIndex) => {
     ray.segments.forEach((segment, segmentIndex) => {
       const { start, end } = segment;
@@ -3218,7 +3595,7 @@ function drawSunbeams() {
       context.moveTo(start.x, start.y);
       context.lineTo(end.x, end.y);
       context.strokeStyle = `rgba(255, 183, 62, ${0.18 + pulse * 0.1})`;
-      context.lineWidth = rayIndex === 1 ? 14 : 9;
+      context.lineWidth = (rayIndex === 1 ? 14 : 9) * amplification;
       context.shadowColor = "#ffb531";
       context.shadowBlur = 22;
       context.stroke();
@@ -3228,7 +3605,7 @@ function drawSunbeams() {
       beamGradient.addColorStop(0.55, "rgba(255, 211, 91, 0.9)");
       beamGradient.addColorStop(1, "rgba(255, 153, 55, 0.92)");
       context.strokeStyle = beamGradient;
-      context.lineWidth = rayIndex === 1 ? 3.5 : 2;
+      context.lineWidth = (rayIndex === 1 ? 3.5 : 2) * amplification;
       context.shadowColor = "#fff0a0";
       context.shadowBlur = 10;
       context.stroke();
@@ -3480,9 +3857,12 @@ function drawObstacleRock(obstacle) {
 
 function drawObstacleMushroom(obstacle) {
   const { x: radiusX, y: radiusY } = getObstacleRadii(obstacle);
+  const environment = LEVEL_ENVIRONMENTS[gameState.currentLevel - 1] || LEVEL_ENVIRONMENTS[0];
+  const mushroomColors =
+    environment.mushrooms[gameState.currentLevel % environment.mushrooms.length];
   context.save();
   context.translate(obstacle.x, obstacle.y);
-  context.shadowColor = obstacle.isHit ? "#ffe794" : "#ff9ed6";
+  context.shadowColor = obstacle.isHit ? "#ffe794" : mushroomColors[1];
   context.shadowBlur = obstacle.isHit ? 18 : 11;
 
   context.beginPath();
@@ -3505,8 +3885,8 @@ function drawObstacleMushroom(obstacle) {
   context.quadraticCurveTo(-radiusX * 0.5, radiusY * 0.06, -radiusX, -radiusY * 0.23);
   context.closePath();
   const cap = context.createLinearGradient(0, -radiusY, 0, 0);
-  cap.addColorStop(0, "#ffb8ed");
-  cap.addColorStop(1, "#d65eb8");
+  cap.addColorStop(0, mushroomColors[1]);
+  cap.addColorStop(1, mushroomColors[0]);
   context.fillStyle = cap;
   context.strokeStyle = "#65466f";
   context.fill();

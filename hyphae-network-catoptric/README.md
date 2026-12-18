@@ -1,71 +1,67 @@
 # Hyphae Network Catoptric
 
-## Description
+Hyphae Network Catoptric is a colourful 2D arcade puzzle game set in a
+mushroom-filled underground world. Aim and position reflectors to guide
+sunlight into solar receivers, charge each chamber, and open new levels.
 
-Hyphae Network Catoptric is a 2D arcade game in which players redirect sunlight
-into solar receivers to illuminate each chamber.
+## Features
 
-## Technology stack
+- Five playable chambers with distinct environments and progressively
+  challenging reflector puzzles.
+- Collectible Energy Boost, Light Amplifier, Time Freeze, and Shield power-ups.
+- Animated sunlight, reflections, glowing receivers, mushrooms, spores, and
+  collection effects.
+- Original synthesized background music and sound effects, with separate
+  volume and mute controls.
+- Interactive tutorial, pause and game-over screens, and responsive touch
+  controls.
+- Settings for music and effects volume, brightness, and fullscreen mode.
+- Eight achievements with one-time rewards, saved progress, and unlock
+  animations.
+- Local top-10 leaderboard with player names, best scores, completed levels,
+  and duplicate-name handling. Scores stay in this browser; this is not an
+  online leaderboard.
+- Game progress, audio/display settings, achievements, and leaderboard data
+  saved in browser local storage.
 
-- HTML5
-- CSS
+## Technologies
+
+- HTML5 and CSS
 - Vanilla JavaScript
 - HTML5 Canvas 2D
+- Web Audio API
+- Browser local storage
 
-## Game objective
+## Run the game
 
-Use the reflectors to guide sunlight into all three receivers before energy or
-time runs out. Completing a chamber unlocks the next level.
+Open [`index.html`](./index.html) in a modern desktop or mobile browser. No
+build step, server, or external dependencies are required. Audio begins after
+the first interaction to comply with browser autoplay restrictions.
 
-## Interactive tutorial
+## Controls
 
-Choose **How to Play** from the game controls for a step-by-step guide to
-placing and rotating reflectors, charging receivers, and protecting your energy
-from spore traps. The guide can be skipped or reopened at any time.
+### Keyboard
 
-## Mobile controls
+- **Left / Right:** rotate the selected reflector.
+- **Up / Down:** adjust the selected reflector's rotation speed.
+- **Escape / Space:** pause or resume.
+- **R:** restart the current level.
 
-On touch devices, tap a reflector to select it, drag it to reposition it, and
-use the on-screen rotate buttons to aim it. The game canvas scales to fit the
-screen; keyboard and mouse controls remain available on desktop.
+### Mouse and touch
 
-## Audio
+- **Click or tap** a reflector to select it.
+- **Drag** a reflector to reposition it.
+- Use the on-screen **Rotate left / Rotate right** buttons on touchscreens.
 
-The game generates its original background melody and sound effects with the
-Web Audio API. Use the Music and Sound Effects buttons to control them;
-preferences are saved in the browser's local storage. Audio starts after the
-first player interaction because browsers restrict autoplay.
+Use the **How to Play** button for the illustrated, step-by-step tutorial.
 
-## Settings
+## Settings and saved data
 
-Open Settings to adjust music and sound-effect volume, screen brightness, or
-fullscreen mode. Audio and brightness choices are saved in local storage;
-fullscreen is controlled by the browser and must be enabled again after a
-reload. Reset All Progress clears unlocked levels, achievements, and the
-current run while keeping these settings.
+Open **Settings** to adjust audio volume, screen brightness, and fullscreen.
+Use **Reset All Progress** to clear level progress, achievements, and the
+current run. Audio/display settings are kept. The local leaderboard can be
+cleared separately from its panel.
 
-## Achievements
+## Screenshots
 
-Open Achievements to see locked and unlocked badges, earned stars, and energy
-and chamber-completion progress. Achievements unlock once, award bonus score,
-and are saved separately from audio and display settings.
-
-## Achievements
-
-Open Achievements to see earned badges, stars, bonus points, and progress toward
-level-completion, energy-restoration, puzzle, and score milestones. Achievement
-rewards are granted once and saved separately from audio and display settings.
-
-## Local leaderboard
-
-Open **Leaderboard** from the game controls or Game Over screen to save a player
-name and view the top ten scores stored on this device. Your best score and
-completed chamber count are updated when a run ends or a chamber is completed;
-names are matched without regard to letter case. The board is local to this
-browser and is not an online ranking. Use **Clear Leaderboard** to remove its
-scores after confirming.
-
-## Run the project
-
-Open `index.html` in a modern web browser. No build step or dependencies are
-required.
+![Hyphae Network Catoptric gameplay](./assets/images/gameplay.png)
