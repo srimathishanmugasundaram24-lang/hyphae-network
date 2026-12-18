@@ -10,6 +10,8 @@ let hudElements;
 let startButton;
 let pauseButton;
 let restartButton;
+let touchRotateLeftButton;
+let touchRotateRightButton;
 let selectedReflectorIndex = 0;
 let activePointerId = null;
 let dragOffset = { x: 0, y: 0 };
@@ -1094,6 +1096,10 @@ function initializeGame() {
   startButton = document.getElementById("startGameButton");
   pauseButton = document.getElementById("pauseButton");
   restartButton = document.getElementById("restartButton");
+  touchRotateLeftButton = document.getElementById("touchRotateLeftButton");
+  touchRotateRightButton = document.getElementById("touchRotateRightButton");
+  touchRotateLeftButton = document.getElementById("touchRotateLeftButton");
+  touchRotateRightButton = document.getElementById("touchRotateRightButton");
   musicToggleButton = document.getElementById("musicToggleButton");
   soundToggleButton = document.getElementById("soundToggleButton");
   levelSelectButton = document.getElementById("levelSelectButton");
@@ -1159,6 +1165,10 @@ function initializeGame() {
     !startButton ||
     !pauseButton ||
     !restartButton ||
+    !touchRotateLeftButton ||
+    !touchRotateRightButton ||
+    !touchRotateLeftButton ||
+    !touchRotateRightButton ||
     !musicToggleButton ||
     !soundToggleButton ||
     !levelSelectButton ||
@@ -1216,6 +1226,10 @@ function initializeGame() {
   startButton.addEventListener("click", startGame);
   pauseButton.addEventListener("click", pauseGame);
   restartButton.addEventListener("click", restartGame);
+  touchRotateLeftButton.addEventListener("click", () => rotateSelectedReflector(-1));
+  touchRotateRightButton.addEventListener("click", () => rotateSelectedReflector(1));
+  touchRotateLeftButton.addEventListener("click", () => rotateSelectedReflector(-1));
+  touchRotateRightButton.addEventListener("click", () => rotateSelectedReflector(1));
   musicToggleButton.addEventListener("click", toggleMusic);
   soundToggleButton.addEventListener("click", toggleSoundEffects);
   levelSelectButton.addEventListener("click", openLevelSelect);
@@ -1255,6 +1269,7 @@ function initializeGame() {
   applyGameBrightness();
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("orientationchange", resizeCanvas);
   requestAnimationFrame(gameLoop);
 }
 
@@ -1688,6 +1703,13 @@ function updateHUD() {
       : "";
   hudElements.timer.textContent = formatTime(gameState.timeRemaining);
   pauseButton.textContent = gameState.isPaused ? "Resume" : "Pause";
+  const canRotateReflectors =
+    gameState.isPlaying &&
+    !gameState.isPaused &&
+    !gameState.isGameOver &&
+    !gameState.isLevelComplete;
+  touchRotateLeftButton.disabled = !canRotateReflectors;
+  touchRotateRightButton.disabled = !canRotateReflectors;
   gameOverReason.textContent = gameState.endMessage || "The chamber ran out of energy.";
   gameOverScore.textContent = String(gameState.score);
   const completedLevels = gameState.runCompletedLevels;
@@ -1714,7 +1736,7 @@ function formatTime(secondsRemaining) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-// Keep the display size responsive while preserving the 1000:600 game ratio.
+// Scale the game to its container and keep canvas rendering crisp on high-density screens.
 function resizeCanvas() {
   if (!canvas) {
     return;
@@ -1728,11 +1750,33 @@ function resizeCanvas() {
   const containerStyle = window.getComputedStyle(container);
   const horizontalPadding =
     parseFloat(containerStyle.paddingLeft) + parseFloat(containerStyle.paddingRight);
-  const availableWidth = container.clientWidth - horizontalPadding;
-  const displayWidth = Math.min(GAME_WIDTH, availableWidth);
+  const availableWidth = Math.max(0, container.clientWidth - horizontalPadding);
+  if (availableWidth === 0) {
+    return;
+  }
+
+  const isCompactLandscape = window.matchMedia(
+    "(orientation: landscape) and (max-height: 560px)"
+  ).matches;
+  const maxWidthForHeight = isCompactLandscape
+    ? window.innerHeight * 0.58 * GAME_ASPECT_RATIO
+    : GAME_WIDTH;
+  const displayWidth = Math.min(GAME_WIDTH, availableWidth, maxWidthForHeight);
+  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const renderScale = (displayWidth / GAME_WIDTH) * devicePixelRatio;
+  const bitmapWidth = Math.max(1, Math.round(GAME_WIDTH * renderScale));
+  const bitmapHeight = Math.max(1, Math.round(GAME_HEIGHT * renderScale));
+
+  if (canvas.width !== bitmapWidth) {
+    canvas.width = bitmapWidth;
+  }
+  if (canvas.height !== bitmapHeight) {
+    canvas.height = bitmapHeight;
+  }
 
   canvas.style.width = `${displayWidth}px`;
   canvas.style.height = `${displayWidth / GAME_ASPECT_RATIO}px`;
+  context.setTransform(renderScale, 0, 0, renderScale, 0, 0);
 }
 
 // Update the intro animation and average frame rate once per second.
@@ -1768,6 +1812,24 @@ function initializeInputHandlers() {
   canvas.addEventListener("pointerup", finishPointerInteraction);
   canvas.addEventListener("pointercancel", finishPointerInteraction);
   canvas.addEventListener("lostpointercapture", finishPointerInteraction);
+}
+
+function adjustSelectedReflectorAngle(direction) {
+  reflectors[selectedReflectorIndex].targetAngle += direction * MANUAL_ROTATION_STEP;
+}
+
+function rotateSelectedReflector(direction) {
+  if (
+    !gameState.isPlaying ||
+    gameState.isPaused ||
+    gameState.isGameOver ||
+    gameState.isLevelComplete
+  ) {
+    return;
+  }
+
+  adjustSelectedReflectorAngle(direction);
+  playSoundEffect("reflectorRotate");
 }
 
 function handleKeyboardInput(event) {
@@ -1860,9 +1922,9 @@ function handleKeyboardInput(event) {
 
   const selectedReflector = reflectors[selectedReflectorIndex];
   if (event.code === "ArrowLeft") {
-    selectedReflector.targetAngle -= MANUAL_ROTATION_STEP;
+    adjustSelectedReflectorAngle(-1);
   } else if (event.code === "ArrowRight") {
-    selectedReflector.targetAngle += MANUAL_ROTATION_STEP;
+    adjustSelectedReflectorAngle(1);
   } else if (event.code === "ArrowUp") {
     selectedReflector.rotationSpeed = Math.min(
       MAX_ROTATION_SPEED,
@@ -1936,6 +1998,10 @@ function getCanvasPosition(event) {
 function findReflectorAt(position) {
   let nearestIndex = -1;
   let nearestDistance = Infinity;
+  const displayWidth = canvas.getBoundingClientRect().width;
+  const hitRadius = displayWidth > 0
+    ? Math.max(18, (22 * GAME_WIDTH) / displayWidth)
+    : 18;
 
   reflectors.forEach((reflector, index) => {
     const deltaX = position.x - reflector.x;
@@ -1951,7 +2017,7 @@ function findReflectorAt(position) {
       acrossReflector - surfaceY
     );
 
-    if (distance <= 18 && distance < nearestDistance) {
+    if (distance <= hitRadius && distance < nearestDistance) {
       nearestIndex = index;
       nearestDistance = distance;
     }

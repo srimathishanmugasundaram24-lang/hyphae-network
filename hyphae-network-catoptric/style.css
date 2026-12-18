@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+button {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
 :root {
   color-scheme: light;
   font-family: "Trebuchet MS", "Arial Rounded MT Bold", "Comic Sans MS", sans-serif;
@@ -257,6 +262,7 @@ h1 {
   position: relative;
   padding: 8px;
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 3px solid #fff;
   border-radius: 23px;
   background: linear-gradient(140deg, #6fd4dc, #a5e8b3 58%, #b8a8ed);
@@ -1207,6 +1213,7 @@ h1 {
   position: relative;
   z-index: 1;
   display: block;
+  margin-inline: auto;
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 3;
@@ -1541,8 +1548,60 @@ h1 {
   margin: 21px 0;
 }
 
+.touch-controls {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  margin: 12px auto 0;
+  padding: 10px 12px;
+  border: 2px solid #fff;
+  border-radius: 17px;
+  background: linear-gradient(110deg, #e6f8e6, #fff2c4 58%, #f8dfee);
+  box-shadow: 0 4px 0 rgb(83 69 117 / 10%);
+  touch-action: manipulation;
+}
+
+.touch-controls p {
+  margin: 0;
+  color: #665380;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.touch-control-buttons {
+  display: flex;
+  gap: 9px;
+}
+
+.touch-control-buttons button {
+  min-width: 128px;
+  padding: 8px 14px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #a98ae2, #8064bd);
+  color: #fff;
+  font: inherit;
+  font-weight: 900;
+  box-shadow: 0 4px 0 rgb(72 68 111 / 22%);
+  touch-action: manipulation;
+}
+
+.touch-control-buttons button:disabled {
+  filter: grayscale(0.35);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.touch-control-buttons button span {
+  margin-right: 4px;
+  font-size: 1.15rem;
+}
+
 .game-controls button {
   min-width: 142px;
+  min-height: 48px;
   padding: 12px 22px;
   border: 2px solid #fff;
   border-radius: 999px;
@@ -1875,6 +1934,25 @@ h1 {
     padding: 11px 12px;
   }
 
+  .touch-controls {
+    display: flex;
+  }
+
+  .touch-controls p {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .touch-control-buttons {
+    width: 100%;
+  }
+
+  .touch-control-buttons button {
+    min-width: 0;
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+
   .instructions {
     padding: 13px 14px;
   }
@@ -1993,6 +2071,71 @@ h1 {
   .game-over-results {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse), (max-width: 1100px) {
+  .touch-controls {
+    display: flex;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  body {
+    place-items: start center;
+    padding: 8px;
+  }
+
+  .game-shell {
+    padding: 12px 18px;
+    border-radius: 21px;
+  }
+
+  .game-header h1 {
+    font-size: clamp(1.3rem, 3.5vw, 2rem);
+  }
+
+  .game-subtitle {
+    margin: 5px 0 10px;
+    padding: 5px 12px;
+    font-size: 0.76rem;
+  }
+
+  .game-container {
+    padding: 8px;
+  }
+
+  .game-hud dl {
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+
+  .hud-item {
+    padding: 6px 8px;
+  }
+
+  .game-controls {
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .game-controls button {
+    min-width: 120px;
+    padding: 8px 12px;
+  }
+
+  .touch-controls {
+    display: flex;
+    margin-top: 8px;
+    padding: 7px 10px;
+  }
+
+  .instructions {
+    padding: 8px 12px;
+  }
+
+  .game-footer {
+    display: none;
   }
 }
 

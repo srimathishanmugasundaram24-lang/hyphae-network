@@ -23,6 +23,12 @@ Choose **How to Play** from the game controls for a step-by-step guide to
 placing and rotating reflectors, charging receivers, and protecting your energy
 from spore traps. The guide can be skipped or reopened at any time.
 
+## Mobile controls
+
+On touch devices, tap a reflector to select it, drag it to reposition it, and
+use the on-screen rotate buttons to aim it. The game canvas scales to fit the
+screen; keyboard and mouse controls remain available on desktop.
+
 ## Audio
 
 The game generates its original background melody and sound effects with the
